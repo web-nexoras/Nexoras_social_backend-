@@ -1,0 +1,51 @@
+const userSchema = require("../../models/User");
+const { generateAccessToken, generateRefreshToken, hashToken } = require("../../helpers/authUtils");
+
+// ---------------- Signin Controller
+const signin = async (req, res) => {
+  const email = String(req.body.email || "").trim().toLowerCase();
+  const { password } = req.body;
+
+  try {
+    // -------- Validate input
+    if (!email || !password) return res.status(400).json({ success: false, message: "Email and password are required" });
+
+    // -------- Find user and compare password
+    const user = await userSchema.findOne({ email }).select("+password +refreshTokenHash");
+    if (!user || !(await user.comparePassword(password))) {
+      return res.status(401).json({ success: false, message: "Invalid email or password" });
+    }
+
+    // -------- Check verification and approval
+    if (!user.isVerified) return res.status(403).json({ success: false, message: "Please verify your email first" });
+    if (!user.isApproved) return res.status(403).json({ success: false, message: "Your account is waiting for approval" });
+
+    // -------- Generate and store tokens
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
+    user.refreshTokenHash = hashToken(refreshToken);
+    await user.save({ validateBeforeSave: false });
+
+    // -------- Send auth cookies
+    const cookieOptions = {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    };
+    return res
+      .status(200)
+      .cookie("accTkn", accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 })
+      .cookie("refTkn", refreshToken, { ...cookieOptions, maxAge: 15 * 24 * 60 * 60 * 1000 })
+      .json({
+        success: true,
+        message: "Signin successful",
+        user: { _id: user._id, fullname: user.fullname, email: user.email, role: user.role },
+      });
+  } catch (error) {
+    console.error("Signin error:", error);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+module.exports = { signin };
