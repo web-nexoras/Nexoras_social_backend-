@@ -20,4 +20,3 @@ const redisConfig = async () => {
 };
 
 module.exports = { redisConfig, redisClient };
-0;

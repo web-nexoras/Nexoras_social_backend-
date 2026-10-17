@@ -18,7 +18,6 @@ router.post("/signin", signin);
 router.post("/signout", logout);
 router.post("/refresh-token", refreshToken);
 router.post("/forgot-password", forgotPassword);
-router.post("/reset-password", resetPassword);
 router.post("/reset-password/:token", resetPassword);
 
 router.get("/me", authMiddleware, async (req, res, next) => {

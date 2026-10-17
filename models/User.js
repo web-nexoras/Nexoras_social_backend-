@@ -14,6 +14,8 @@ const userSchema = new mongoose.Schema(
     },
     password: { type: String, required: true, minlength: 8, select: false },
     role: { type: String, enum: ["admin", "user"], default: "user" },
+    avatar: { type: String, trim: true, default: null },
+    address: { type: String, trim: true, default: null },
     otp: { type: String, select: false },
     otpExpires: { type: Date, select: false },
     isVerified: { type: Boolean, default: false },

@@ -7,7 +7,7 @@ const signup = async (req, res) => {
   const fullname = String(req.body.fullname || "").trim();
   const email = String(req.body.email || "").trim().toLowerCase();
   const { password } = req.body;
-  const role = String(req.body.role || "user").toLowerCase();
+  const role = "user";
 
   try {
     // -------- Validate input
@@ -15,7 +15,6 @@ const signup = async (req, res) => {
     if (!email) return res.status(400).json({ success: false, message: "Email is required" });
     if (!isValidEmail(email)) return res.status(400).json({ success: false, message: "Invalid email" });
     if (!password || password.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 8 characters long" });
-    if (!["teacher", "student", "user"].includes(role)) return res.status(400).json({ success: false, message: "Invalid role" });
 
     // -------- Check existing user
     const existingUser = await userSchema.findOne({ email });
