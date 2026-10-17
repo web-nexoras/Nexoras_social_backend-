@@ -1,0 +1,49 @@
+const Group = require("../../models/Group");
+const GroupMembership = require("../../models/GroupMembership");
+const Subscription = require("../../models/Subscription");
+
+const addMembers = async (req, res) => {
+  try {
+    if (req.user.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Admin access required" });
+    }
+
+    const group = await Group.findById(req.params.id);
+    if (!group) return res.status(404).json({ success: false, message: "Group not found" });
+
+    const { userIds } = req.body;
+    if (!Array.isArray(userIds) || !userIds.length) {
+      return res.status(400).json({ success: false, message: "userIds array is required" });
+    }
+
+    const added = [];
+    for (const userId of userIds) {
+      const activeSub = await Subscription.findOne({
+        user: userId,
+        group: group._id,
+        status: "active",
+        expiresAt: { $gt: new Date() },
+      });
+      if (!activeSub) continue;
+
+      try {
+        const membership = await GroupMembership.create({
+          group: group._id,
+          user: userId,
+          role: "member",
+          premiumExpiresAt: activeSub.expiresAt,
+        });
+        added.push(membership);
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+      }
+    }
+
+    return res.status(200).json({ success: true, message: "Members processed", addedCount: added.length });
+  } catch (error) {
+    console.error("Add members error:", error);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+module.exports = { addMembers };

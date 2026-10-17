@@ -8,9 +8,13 @@ const baseUrl = process.env.BASE_URL || "/api/v1";
 const authRoutes = require("./auth/index");
 const friendsRoutes = require("./friends/index");
 const chatRoutes = require("./chat/index");
+const groupRoutes = require("./group/index");
+const subscriptionRoutes = require("./subscription/index");
 
 router.use(baseUrl, authRoutes);
 router.use(`${baseUrl}/friends`, friendsRoutes);
 router.use(`${baseUrl}/chat`, chatRoutes);
+router.use(`${baseUrl}/groups`, groupRoutes);
+router.use(`${baseUrl}/payments`, subscriptionRoutes);
 
 module.exports = router;
