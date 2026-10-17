@@ -35,7 +35,12 @@ const forgotPassword = async (req, res) => {
       return res.status(503).json({ success: false, message: "Failed to send reset email" });
     }
 
-    return res.status(200).json({ success: true, message: successMessage });
+    return res.status(200).json({
+      success: true,
+      message: successMessage,
+      // Dev-only: expose the reset link so the flow works even when the address can't receive mail
+      ...(process.env.NODE_ENV !== "production" ? { devResetLink: resetLink } : {}),
+    });
   } catch (error) {
     console.error("Forgot password error:", error);
     return res.status(500).json({ success: false, message: "Internal Server Error" });

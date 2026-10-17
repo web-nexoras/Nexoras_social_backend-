@@ -23,6 +23,18 @@ const transporter = process.env.SMTP_HOST
 // Send Mail
 const mailSender = async ({ email, subject, otp, resetLink }) => {
   const from = process.env.MAIL_FROM || `"Nexoras Social" <${process.env.EMAIL_USER}>`;
+
+  // In development, surface the OTP / reset link directly. This lets the flow keep working
+  // for test addresses that can't actually receive mail (e.g. admin@gmail.com → 550 bounce).
+  // Logged BEFORE sending so it's always visible, even if delivery later fails/bounces.
+  if (process.env.NODE_ENV !== "production") {
+    console.log("\n────────────────  DEV MAIL  ────────────────");
+    console.log(`[DEV] ${subject}  →  ${email}`);
+    if (otp) console.log(`[DEV] OTP       : ${otp}`);
+    if (resetLink) console.log(`[DEV] Reset link: ${resetLink}`);
+    console.log("────────────────────────────────────────────\n");
+  }
+
   await transporter.sendMail({
     from,
     to: email,

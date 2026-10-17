@@ -46,7 +46,12 @@ const signup = async (req, res) => {
       return res.status(503).json({ success: false, message: "Failed to send OTP email. Check mail configuration." });
     }
 
-    return res.status(201).json({ success: true, message: "Signup successful. Verify your email with the OTP sent to you." });
+    return res.status(201).json({
+      success: true,
+      message: "Signup successful. Verify your email with the OTP sent to you.",
+      // Dev-only: expose the OTP so verification works even when the address can't receive mail
+      ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
+    });
   } catch (error) {
     console.error("Signup error:", error);
     if (error.code === 11000) return res.status(409).json({ success: false, message: "User with this email already exists" });
