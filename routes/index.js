@@ -7,8 +7,10 @@ const baseUrl = process.env.BASE_URL || "/api/v1";
 // ---------importing routes
 const authRoutes = require("./auth/index");
 const friendsRoutes = require("./friends/index");
+const chatRoutes = require("./chat/index");
 
 router.use(baseUrl, authRoutes);
 router.use(`${baseUrl}/friends`, friendsRoutes);
+router.use(`${baseUrl}/chat`, chatRoutes);
 
 module.exports = router;

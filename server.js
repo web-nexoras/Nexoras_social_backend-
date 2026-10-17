@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const http = require("http");
 const cors = require("cors");
 const router = require("./routes");
 const cookieParser = require("cookie-parser");
@@ -8,10 +9,12 @@ const dbConfig = require("./config/dbConfig");
 const swaggerSpec = require("./config/swagger");
 const swaggerUi = require("swagger-ui-express");
 const { attachRedis } = require("./middlewre/redisMiddleware");
+const { initChatSocket } = require("./sockets/chatSocket");
 
 const PORT = process.env.PORT || 8000;
 
 const app = express();
+const server = http.createServer(app);
 
 // ---------- CORS ----------
 app.use(
@@ -53,8 +56,12 @@ async function start() {
       console.error("Redis startup failed, continuing without Redis:", error.message);
     }
   }
-  app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
-  console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
+  initChatSocket(server);
+  server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+    console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
+    console.log(`Socket.IO ready`);
+  });
 }
 
 if (require.main === module) {

@@ -1,0 +1,135 @@
+const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const Conversation = require("../models/Conversation");
+const Message = require("../models/Message");
+const { getRedisClient } = require("../helpers/redis");
+
+const userSockets = new Map();
+let ioInstance = null;
+
+const getIO = () => ioInstance;
+
+const initChatSocket = (server) => {
+  const io = new Server(server, {
+    cors: {
+      origin: process.env.CLIENT_URL || "http://localhost:3000",
+      credentials: true,
+    },
+  });
+
+  ioInstance = io;
+
+  io.use(async (socket, next) => {
+    try {
+      const token =
+        socket.handshake.auth?.token ||
+        socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, "") ||
+        socket.handshake.query?.token;
+
+      if (!token) return next(new Error("Authentication required"));
+
+      const payload = jwt.verify(token, process.env.JWT_SEC);
+      const user = await User.findById(payload.sub).select("fullname email avatar role isActive isVerified");
+      if (!user || !user.isActive) return next(new Error("User not allowed"));
+
+      socket.user = user;
+      return next();
+    } catch (error) {
+      return next(new Error("Invalid or expired token"));
+    }
+  });
+
+  io.on("connection", async (socket) => {
+    const userId = socket.user._id.toString();
+
+    if (!userSockets.has(userId)) userSockets.set(userId, new Set());
+    userSockets.get(userId).add(socket.id);
+
+    const redis = getRedisClient();
+    if (redis) await redis.sAdd("online:users", userId);
+    io.emit("user:online", { userId });
+
+    socket.on("chat:join", async ({ conversationId }) => {
+      try {
+        if (!conversationId) return;
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation) return;
+        if (!conversation.participants.map((p) => p.toString()).includes(userId)) return;
+        socket.join(`conversation:${conversationId}`);
+      } catch (error) {
+        console.error("chat:join error:", error.message);
+      }
+    });
+
+    socket.on("message:send", async ({ conversationId, text, attachments }) => {
+      try {
+        if (!conversationId) return;
+        if (!text && (!attachments || !attachments.length)) return;
+
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation) return;
+        if (!conversation.participants.map((p) => p.toString()).includes(userId)) return;
+
+        const message = await Message.create({
+          conversation: conversationId,
+          sender: userId,
+          text: text ? String(text).trim() : "",
+          attachments: attachments || [],
+        });
+
+        conversation.lastMessageAt = new Date();
+        await conversation.save();
+
+        const populated = await message.populate("sender", "fullname avatar");
+        io.to(`conversation:${conversationId}`).emit("message:new", populated);
+      } catch (error) {
+        console.error("message:send error:", error.message);
+      }
+    });
+
+    socket.on("typing:start", ({ conversationId }) => {
+      if (!conversationId) return;
+      socket.to(`conversation:${conversationId}`).emit("typing:start", { conversationId, userId });
+    });
+
+    socket.on("typing:stop", ({ conversationId }) => {
+      if (!conversationId) return;
+      socket.to(`conversation:${conversationId}`).emit("typing:stop", { conversationId, userId });
+    });
+
+    socket.on("message:read", async ({ conversationId, messageIds }) => {
+      try {
+        if (!conversationId || !Array.isArray(messageIds) || !messageIds.length) return;
+        await Message.updateMany(
+          { _id: { $in: messageIds }, conversation: conversationId },
+          { $addToSet: { readBy: userId } }
+        );
+        socket.to(`conversation:${conversationId}`).emit("message:read", {
+          conversationId,
+          messageIds,
+          userId,
+        });
+      } catch (error) {
+        console.error("message:read error:", error.message);
+      }
+    });
+
+    socket.on("disconnect", async () => {
+      const set = userSockets.get(userId);
+      if (set) {
+        set.delete(socket.id);
+        if (set.size === 0) userSockets.delete(userId);
+      }
+
+      if (!userSockets.has(userId)) {
+        if (redis) await redis.sRem("online:users", userId);
+        io.emit("user:offline", { userId, lastSeen: new Date() });
+      }
+    });
+  });
+
+  return io;
+};
+
+module.exports = { initChatSocket, getIO };
