@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
     otpExpires: { type: Date, select: false },
     isVerified: { type: Boolean, default: false },
     isApproved: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
     refreshTokenHash: { type: String, select: false },
