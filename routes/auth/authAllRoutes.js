@@ -9,25 +9,26 @@ const { refreshToken } = require("../../controller/auth/refreshToken");
 const { forgotPassword } = require("../../controller/auth/forgotPassword");
 const { resetPassword } = require("../../controller/auth/resetPassword");
 const { authMiddleware } = require("../../middlewre/authMiddleware");
+const { redisRateLimit } = require("../../middlewre/redisRateLimit");
 const User = require("../../models/User");
+const multer = require("multer");
+const upload = multer({ limits: { fileSize: 5 * 1024 * 1024 } });
 
-router.post("/signup", signup);
-router.post("/verify-otp", verifyOtp);
-router.post("/resend-otp", resendOtp);
-router.post("/signin", signin);
+const { getProfile } = require("../../controller/auth/getProfile");
+const { updateProfile } = require("../../controller/auth/updateProfile");
+
+const authLimiter = redisRateLimit({ windowSeconds: 15 * 60, max: 30 });
+
+router.post("/signup", authLimiter, signup);
+router.post("/verify-otp", authLimiter, verifyOtp);
+router.post("/resend-otp", authLimiter, resendOtp);
+router.post("/signin", authLimiter, signin);
 router.post("/signout", logout);
 router.post("/refresh-token", refreshToken);
-router.post("/forgot-password", forgotPassword);
-router.post("/reset-password/:token", resetPassword);
+router.post("/forgot-password", authLimiter, forgotPassword);
+router.post("/reset-password/:token", authLimiter, resetPassword);
 
-router.get("/me", authMiddleware, async (req, res, next) => {
-  try {
-    const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
-    return res.json({ success: true, user: { id: user.id, fullname: user.fullname, email: user.email, role: user.role, isVerified: user.isVerified } });
-  } catch (error) {
-    return next(error);
-  }
-});
+router.get("/me", authMiddleware, getProfile);
+router.put("/me", authMiddleware, upload.single("avatar"), updateProfile);
 
 module.exports = router;

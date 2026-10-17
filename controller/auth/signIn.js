@@ -1,5 +1,6 @@
 const userSchema = require("../../models/User");
 const { generateAccessToken, generateRefreshToken, hashToken } = require("../../helpers/authUtils");
+const { getRedisClient } = require("../../helpers/redis");
 
 // ---------------- Signin Controller
 const signin = async (req, res) => {
@@ -25,6 +26,23 @@ const signin = async (req, res) => {
     const refreshToken = generateRefreshToken(user);
     user.refreshTokenHash = hashToken(refreshToken);
     await user.save({ validateBeforeSave: false });
+
+    // Cache sanitized user in Redis for fast protected-route access
+    const redis = getRedisClient();
+    if (redis) {
+      const cachedUser = {
+        _id: user._id,
+        fullname: user.fullname,
+        email: user.email,
+        role: user.role,
+        avatar: user.avatar,
+        address: user.address,
+        isVerified: user.isVerified,
+        isApproved: user.isApproved,
+        isActive: user.isActive,
+      };
+      await redis.set(`authuser:${user._id}`, JSON.stringify(cachedUser), { EX: 60 });
+    }
 
     // -------- Send auth cookies
     const cookieOptions = {

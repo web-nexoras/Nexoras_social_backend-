@@ -1,5 +1,6 @@
 const { uploadCloudinary, destroyFromCloudinary } = require("../../helpers/utils");
 const userSchema = require("../../models/User");
+const { getRedisClient } = require("../../helpers/redis");
 
 // --------------update profile controller
 const updateProfile = async (req, res) => {
@@ -7,9 +8,7 @@ const updateProfile = async (req, res) => {
   const avatar = req.file || req.files?.[0];
 
   try {
-    const user = await userSchema.findOne({
-      _id: req.user._id,
-    });
+    const user = await userSchema.findById(req.user._id);
 
     if (!user) {
       return res.status(400).send({
@@ -41,6 +40,12 @@ const updateProfile = async (req, res) => {
     }
 
     await user.save();
+
+    const redis = getRedisClient();
+    if (redis) {
+      await redis.del(`profile:${req.user._id}`);
+      await redis.del(`authuser:${req.user._id}`);
+    }
 
     res.status(200).send({
       message: "Profile Updated",

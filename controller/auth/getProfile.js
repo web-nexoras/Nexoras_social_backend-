@@ -1,17 +1,34 @@
-const userSchema = require("../../models/User");
+const { getRedisClient } = require("../../helpers/redis");
 
-
-// -----------profile controllerp
+// -----------profile controller
 const getProfile = async (req, res) => {
   try {
-    const user = await userSchema.findOne(
-      { _id: req.user._id },
-      { fullname: 1, email: 1, role: 1, avatar: 1, address: 1 },
-    );
+    const redis = getRedisClient();
+    const cacheKey = `profile:${req.user._id}`;
 
-    if (!user) return res.status(400).send({ message: "Invalid request" });
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        return res.status(200).send(JSON.parse(cached));
+      }
+    }
 
-    res.status(200).send(user);
+    const profile = {
+      _id: req.user._id,
+      fullname: req.user.fullname,
+      email: req.user.email,
+      role: req.user.role,
+      avatar: req.user.avatar,
+      address: req.user.address,
+      isVerified: req.user.isVerified,
+      isApproved: req.user.isApproved,
+    };
+
+    if (redis) {
+      await redis.set(cacheKey, JSON.stringify(profile), { EX: 300 });
+    }
+
+    res.status(200).send(profile);
   } catch (error) {
     console.log("PROFILE ERROR:", error);
 
@@ -20,7 +37,6 @@ const getProfile = async (req, res) => {
     });
   }
 };
-
 
 module.exports = {
   getProfile,

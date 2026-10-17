@@ -7,6 +7,7 @@ const cookieParser = require("cookie-parser");
 const dbConfig = require("./config/dbConfig");
 const swaggerSpec = require("./config/swagger");
 const swaggerUi = require("swagger-ui-express");
+const { attachRedis } = require("./middlewre/redisMiddleware");
 
 const PORT = process.env.PORT || 8000;
 
@@ -24,9 +25,20 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+app.use(attachRedis);
 
 // ---------- Swagger Docs ----------
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+// ---------- Health checks ----------
+app.get("/health", (_req, res) => {
+  res.status(200).json({ success: true, message: "Jakariya Unode API is healthy" });
+});
+
+app.get("/health/redis", (_req, res) => {
+  const { isRedisAvailable } = require("./helpers/redis");
+  res.status(200).json({ success: true, redis: isRedisAvailable() });
+});
 
 // ---------- Routes 
 app.use(router);
