@@ -8,6 +8,7 @@ const { createOrGetDirectConversation } = require("../../controller/chat/createO
 const { getMessages } = require("../../controller/chat/getMessages");
 const { sendMessage } = require("../../controller/chat/sendMessage");
 const { deleteMessage } = require("../../controller/chat/deleteMessage");
+const { deleteConversation } = require("../../controller/chat/deleteConversation");
 
 router.use(authMiddleware, checkActive);
 
@@ -15,6 +16,7 @@ router.get("/conversations", getConversations);
 router.post("/conversations/direct/:userId", createOrGetDirectConversation);
 router.get("/conversations/:id/messages", getMessages);
 router.post("/conversations/:id/messages", sendMessage);
+router.delete("/conversations/:id", deleteConversation);
 router.delete("/messages/:id", deleteMessage);
 
 module.exports = router;

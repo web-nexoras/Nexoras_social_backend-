@@ -18,21 +18,22 @@ const addMembers = async (req, res) => {
     }
 
     const added = [];
+    const skipped = [];
     for (const userId of userIds) {
+      // Admin can add anyone for free; a subscription is only used for the expiry date
       const activeSub = await Subscription.findOne({
         user: userId,
         group: group._id,
         status: "active",
         expiresAt: { $gt: new Date() },
       });
-      if (!activeSub) continue;
 
       try {
         const membership = await GroupMembership.create({
           group: group._id,
           user: userId,
           role: "member",
-          premiumExpiresAt: activeSub.expiresAt,
+          premiumExpiresAt: activeSub ? activeSub.expiresAt : undefined,
         });
         added.push(membership);
 
@@ -42,11 +43,13 @@ const addMembers = async (req, res) => {
           });
         }
       } catch (error) {
-        if (error.code !== 11000) throw error;
+        // Duplicate key = already a member → skip; any other error is real
+        if (error.code === 11000) skipped.push(userId);
+        else throw error;
       }
     }
 
-    return res.status(200).json({ success: true, message: "Members processed", addedCount: added.length });
+    return res.status(200).json({ success: true, message: "Members processed", addedCount: added.length, skippedCount: skipped.length });
   } catch (error) {
     console.error("Add members error:", error);
     return res.status(500).json({ success: false, message: "Server error" });

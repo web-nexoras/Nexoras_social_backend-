@@ -9,6 +9,11 @@ const updateGroup = async (req, res) => {
     const group = await Group.findById(req.params.id);
     if (!group) return res.status(404).json({ success: false, message: "Group not found" });
 
+    const isOwner = String(group.createdBy) === String(req.user._id);
+    if (req.user.role !== "admin" && !isOwner) {
+      return res.status(403).json({ success: false, message: "Not allowed" });
+    }
+
     const { name, description, image, price, currency } = req.body;
     if (name !== undefined) group.name = String(name).trim();
     if (description !== undefined) group.description = String(description).trim();

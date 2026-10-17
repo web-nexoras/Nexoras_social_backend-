@@ -1,6 +1,8 @@
 const { validatePayment } = require("../../services/sslPaymentService");
 const Subscription = require("../../models/Subscription");
 const GroupMembership = require("../../models/GroupMembership");
+const Conversation = require("../../models/Conversation");
+const Group = require("../../models/Group");
 
 const paymentSuccess = async (req, res) => {
   try {
@@ -38,6 +40,13 @@ const paymentSuccess = async (req, res) => {
         role: "member",
         premiumExpiresAt: expiresAt,
       });
+
+      const group = await Group.findById(subscription.group);
+      if (group?.conversation) {
+        await Conversation.findByIdAndUpdate(group.conversation, {
+          $addToSet: { participants: subscription.user },
+        });
+      }
     } catch (error) {
       if (error.code !== 11000) throw error;
     }

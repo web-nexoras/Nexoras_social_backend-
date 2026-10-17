@@ -13,7 +13,9 @@ const getMessages = async (req, res) => {
 
     const conversation = await Conversation.findById(conversationId);
     if (!conversation) return res.status(404).json({ success: false, message: "Conversation not found" });
-    if (!conversation.participants.map((p) => p.toString()).includes(userId.toString())) {
+    const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId.toString());
+    // Participants (private) — admin may view for moderation only
+    if (!isParticipant && req.user.role !== "admin") {
       return res.status(403).json({ success: false, message: "Not allowed" });
     }
 

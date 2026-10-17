@@ -56,12 +56,16 @@ const initChatSocket = (server) => {
     if (redis) await redis.sAdd("online:users", userId);
     io.emit("user:online", { userId });
 
+    // Personal room — used to notify this user about conversation-level events
+    socket.join(`user:${userId}`);
+
     socket.on("chat:join", async ({ conversationId }) => {
       try {
         if (!conversationId) return;
         const conversation = await Conversation.findById(conversationId);
         if (!conversation) return;
-        if (!conversation.participants.map((p) => p.toString()).includes(userId)) return;
+        const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId);
+        if (!isParticipant && socket.user.role !== "admin") return;
         socket.join(`conversation:${conversationId}`);
       } catch (error) {
         console.error("chat:join error:", error.message);
@@ -75,7 +79,8 @@ const initChatSocket = (server) => {
 
         const conversation = await Conversation.findById(conversationId);
         if (!conversation) return;
-        if (!conversation.participants.map((p) => p.toString()).includes(userId)) return;
+        const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId);
+        if (!isParticipant && socket.user.role !== "admin") return;
 
         const message = await Message.create({
           conversation: conversationId,

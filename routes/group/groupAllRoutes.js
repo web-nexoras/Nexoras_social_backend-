@@ -28,7 +28,7 @@ router.get("/:id/members", getMembers);
 router.get("/:id/subscribers", adminOnly, getSubscribers);
 
 router.post("/", adminOnly, createGroup);
-router.patch("/:id", adminOnly, updateGroup);
+router.patch("/:id", updateGroup);
 router.delete("/:id", adminOnly, deleteGroup);
 router.post("/:id/members", adminOnly, addMembers);
 

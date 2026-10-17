@@ -14,7 +14,8 @@ const deleteMessage = async (req, res) => {
     const message = await Message.findById(messageId);
     if (!message) return res.status(404).json({ success: false, message: "Message not found" });
 
-    if (message.sender.toString() !== userId.toString()) {
+    const isAdmin = req.user.role === "admin";
+    if (!isAdmin && message.sender.toString() !== userId.toString()) {
       return res.status(403).json({ success: false, message: "You can only delete your own messages" });
     }
 
