@@ -9,6 +9,8 @@ const dbConfig = require("./config/dbConfig");
 const swaggerSpec = require("./config/swagger");
 const swaggerUi = require("swagger-ui-express");
 const { attachRedis } = require("./middlewre/redisMiddleware");
+const { errorHandler } = require("./middlewre/errorHandler");
+const { scheduleExpiryJob } = require("./jobs/subscriptionExpiryJob");
 const { initChatSocket } = require("./sockets/chatSocket");
 
 const PORT = process.env.PORT || 8000;
@@ -46,6 +48,9 @@ app.get("/health/redis", (_req, res) => {
 // ---------- Routes 
 app.use(router);
 
+// ---------- Central Error Handler
+app.use(errorHandler);
+
 async function start() {
   await dbConfig();
   if (process.env.REDIS_ENABLED === "true") {
@@ -56,6 +61,7 @@ async function start() {
       console.error("Redis startup failed, continuing without Redis:", error.message);
     }
   }
+  scheduleExpiryJob();
   initChatSocket(server);
   server.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
