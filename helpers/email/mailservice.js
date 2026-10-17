@@ -22,7 +22,7 @@ const transporter = process.env.SMTP_HOST
 
 // Send Mail
 const mailSender = async ({ email, subject, otp, resetLink }) => {
-  const from = process.env.MAIL_FROM || `"Rent Nest" <${process.env.EMAIL_USER}>`;
+  const from = process.env.MAIL_FROM || `"Nexoras Social" <${process.env.EMAIL_USER}>`;
   await transporter.sendMail({
     from,
     to: email,

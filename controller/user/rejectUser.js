@@ -12,6 +12,7 @@ const rejectUser = async (req, res) => {
 
     user.isApproved = false;
     user.isActive = false;
+    user.status = "rejected";
     await user.save();
 
     return res.status(200).json({ success: true, message: "User rejected", user });

@@ -21,7 +21,7 @@ const signup = async (req, res) => {
     const existingUser = await userSchema.findOne({ email });
     if (existingUser) return res.status(409).json({ success: false, message: "User with this email already exists" });
 
-    // -------- Generate OTP and create account
+    // -------- Generate OTP and create account (pending admin approval until verified + approved)
     const otp = generateOTP();
     const user = await userSchema.create({
       fullname,
@@ -30,7 +30,8 @@ const signup = async (req, res) => {
       role,
       otp,
       otpExpires: Date.now() + 5 * 60 * 1000,
-      isApproved: true,
+      isApproved: false,
+      status: "pending",
     });
 
     // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)

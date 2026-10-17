@@ -12,6 +12,9 @@ const getAllUsers = async (req, res) => {
     if (req.query.status === "inactive") filter.isActive = false;
     if (req.query.approved === "true") filter.isApproved = true;
     if (req.query.approved === "false") filter.isApproved = false;
+    if (req.query.approval && ["pending", "approved", "rejected"].includes(req.query.approval)) {
+      filter.status = req.query.approval;
+    }
     if (req.query.search) {
       filter.$or = [
         { fullname: { $regex: req.query.search, $options: "i" } },

@@ -15,6 +15,7 @@ const approveUser = async (req, res) => {
 
     user.isApproved = true;
     user.isActive = true;
+    user.status = "approved";
     await user.save();
 
     return res.status(200).json({ success: true, message: "User approved", user });
