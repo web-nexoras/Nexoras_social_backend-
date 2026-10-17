@@ -1,6 +1,7 @@
 const Group = require("../../models/Group");
 const GroupMembership = require("../../models/GroupMembership");
 const Subscription = require("../../models/Subscription");
+const Conversation = require("../../models/Conversation");
 
 const addMembers = async (req, res) => {
   try {
@@ -34,6 +35,12 @@ const addMembers = async (req, res) => {
           premiumExpiresAt: activeSub.expiresAt,
         });
         added.push(membership);
+
+        if (group.conversation) {
+          await Conversation.findByIdAndUpdate(group.conversation, {
+            $addToSet: { participants: userId },
+          });
+        }
       } catch (error) {
         if (error.code !== 11000) throw error;
       }

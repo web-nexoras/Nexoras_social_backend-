@@ -8,6 +8,7 @@ const groupSchema = new mongoose.Schema(
     isPremium: { type: Boolean, default: true },
     price: { type: Number, required: true, min: 0 },
     currency: { type: String, default: "BDT" },
+    conversation: { type: mongoose.Schema.Types.ObjectId, ref: "Conversation", default: null },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

@@ -1,4 +1,6 @@
 const Group = require("../../models/Group");
+const GroupMembership = require("../../models/GroupMembership");
+const Conversation = require("../../models/Conversation");
 
 const createGroup = async (req, res) => {
   try {
@@ -21,6 +23,24 @@ const createGroup = async (req, res) => {
       price: Number(price),
       currency: currency || "BDT",
       createdBy: req.user._id,
+    });
+
+    const conversation = await Conversation.create({
+      type: "group",
+      participants: [req.user._id],
+      groupName: group.name,
+      groupImage: group.image,
+      isPremium: group.isPremium,
+      createdBy: req.user._id,
+    });
+
+    group.conversation = conversation._id;
+    await group.save();
+
+    await GroupMembership.create({
+      group: group._id,
+      user: req.user._id,
+      role: "admin",
     });
 
     return res.status(201).json({ success: true, message: "Group created", group });
