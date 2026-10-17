@@ -1,6 +1,7 @@
 const userSchema = require("../../models/User");
 const { mailSender } = require("../../helpers/email/mailservice");
 const { generateOTP, isValidEmail } = require("../../helpers/authUtils");
+const { setOtp } = require("../../helpers/otpStore");
 
 // ---------------- Signup Controller
 const signup = async (req, res) => {
@@ -31,6 +32,9 @@ const signup = async (req, res) => {
       otpExpires: Date.now() + 5 * 60 * 1000,
       isApproved: true,
     });
+
+    // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)
+    await setOtp(email, otp);
 
     // -------- Send OTP to user's email
     try {

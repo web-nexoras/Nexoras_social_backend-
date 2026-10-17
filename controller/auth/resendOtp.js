@@ -1,6 +1,7 @@
 const userSchema = require("../../models/User");
 const { mailSender } = require("../../helpers/email/mailservice");
 const { generateOTP, isValidEmail } = require("../../helpers/authUtils");
+const { setOtp } = require("../../helpers/otpStore");
 
 // ---------------- Resend OTP Controller
 const resendOtp = async (req, res) => {
@@ -20,6 +21,9 @@ const resendOtp = async (req, res) => {
     user.otp = otp;
     user.otpExpires = Date.now() + 5 * 60 * 1000;
     await user.save({ validateBeforeSave: false });
+
+    // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)
+    await setOtp(email, otp);
 
     // -------- Send OTP
     await mailSender({ email: user.email, subject: "OTP Verification", otp });
