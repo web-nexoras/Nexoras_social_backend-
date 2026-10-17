@@ -22,10 +22,20 @@ const getSuggestions = async (req, res) => {
 
     const exclude = [userId, ...friendIds, ...pendingIds];
 
-    const users = await User.find(
-      { _id: { $nin: exclude }, isVerified: true, isActive: true },
-      { fullname: 1, email: 1, avatar: 1, role: 1 }
-    ).limit(50);
+    const filter = {
+      _id: { $nin: exclude },
+      isVerified: true,
+      isActive: true,
+    };
+
+    if (req.query.search) {
+      filter.$or = [
+        { fullname: { $regex: String(req.query.search).trim(), $options: "i" } },
+        { email: { $regex: String(req.query.search).trim(), $options: "i" } },
+      ];
+    }
+
+    const users = await User.find(filter, { fullname: 1, email: 1, avatar: 1, role: 1 }).limit(50);
 
     return res.status(200).json({ success: true, count: users.length, users });
   } catch (error) {

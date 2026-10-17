@@ -36,6 +36,15 @@ app.use(attachRedis);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // ---------- Health checks ----------
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Nexora Social Backend API",
+    docs: "/api-docs",
+    health: "/health",
+  });
+});
+
 app.get("/health", (_req, res) => {
   res.status(200).json({ success: true, message: "Jakariya Unode API is healthy" });
 });

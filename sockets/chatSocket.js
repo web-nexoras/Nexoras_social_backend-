@@ -22,10 +22,16 @@ const initChatSocket = (server) => {
 
   io.use(async (socket, next) => {
     try {
-      const token =
+      let token =
         socket.handshake.auth?.token ||
         socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, "") ||
         socket.handshake.query?.token;
+
+      // Support httpOnly cookie auth (browser clients)
+      if (!token && socket.handshake.headers?.cookie) {
+        const match = socket.handshake.headers.cookie.match(/(?:^|;\s*)accTkn=([^;]+)/);
+        if (match) token = decodeURIComponent(match[1]);
+      }
 
       if (!token) return next(new Error("Authentication required"));
 

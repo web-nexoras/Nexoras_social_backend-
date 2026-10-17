@@ -18,7 +18,8 @@ const createOrGetDirectConversation = async (req, res) => {
     const target = await User.findById(targetId);
     if (!target) return res.status(404).json({ success: false, message: "User not found" });
 
-    if (!(await areFriends(userId, targetId))) {
+    const isAdminTarget = target.role === "admin";
+    if (!isAdminTarget && !(await areFriends(userId, targetId))) {
       return res.status(403).json({ success: false, message: "You can only chat with friends" });
     }
 

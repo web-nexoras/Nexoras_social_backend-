@@ -6,12 +6,21 @@ const { adminOnly } = require("../../middlewre/adminOnly");
 
 const { getAllUsers } = require("../../controller/user/getAllUsers");
 const { getUserById } = require("../../controller/user/getUserById");
+const { getAdmins } = require("../../controller/user/getAdmins");
+const { searchUsers } = require("../../controller/user/searchUsers");
 const { approveUser } = require("../../controller/user/approveUser");
 const { rejectUser } = require("../../controller/user/rejectUser");
 const { toggleActive } = require("../../controller/user/toggleActive");
 const { deleteUser } = require("../../controller/user/deleteUser");
 
 router.use(authMiddleware, checkActive);
+
+// Authenticated: get admins list (for users to chat with admin)
+// NOTE: must be declared before "/:id" so "admins" isn't captured as an id
+router.get("/admins", getAdmins);
+
+// Authenticated: live user search by name/email
+router.get("/search", searchUsers);
 
 // Self or admin can view a user
 router.get("/:id", getUserById);
