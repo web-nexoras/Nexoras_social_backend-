@@ -3,11 +3,29 @@ const User = require("../models/User");
 const { safeGet, safeSet } = require("../helpers/redis");
 
 const authMiddleware = async (req, res, next) => {
-  const token = req.cookies?.accTkn || req.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const headerToken = req.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const cookieToken = req.cookies?.accTkn;
+  const token = headerToken || cookieToken;
+
   if (!token) return res.status(401).json({ success: false, message: "Authentication required" });
 
+  let payload = null;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SEC);
+    payload = jwt.verify(token, process.env.JWT_SEC);
+  } catch (_error) {
+    // If header token was invalid/expired but cookie exists, attempt fallback
+    if (headerToken && cookieToken && token === headerToken) {
+      try {
+        payload = jwt.verify(cookieToken, process.env.JWT_SEC);
+      } catch {
+        return res.status(401).json({ success: false, message: "Invalid or expired access token" });
+      }
+    } else {
+      return res.status(401).json({ success: false, message: "Invalid or expired access token" });
+    }
+  }
+
+  try {
     const cacheKey = `authuser:${payload.sub}`;
     let user = null;
 
@@ -29,8 +47,8 @@ const authMiddleware = async (req, res, next) => {
 
     req.user = user;
     return next();
-  } catch (_error) {
-    return res.status(401).json({ success: false, message: "Invalid or expired access token" });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: "Authentication processing failed" });
   }
 };
 
