@@ -18,8 +18,8 @@ const signup = async (req, res) => {
     if (!password || password.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 8 characters long" });
 
     // -------- Check existing user
-    // const existingUser = await userSchema.findOne({ email });
-    // if (existingUser) return res.status(409).json({ success: false, message: "User with this email already exists" });
+    const existingUser = await userSchema.findOne({ email });
+    if (existingUser) return res.status(409).json({ success: false, message: "User with this email already exists" });
 
     // -------- Generate OTP and create account (pending admin approval until verified + approved)
     const otp = generateOTP();
@@ -37,10 +37,16 @@ const signup = async (req, res) => {
     // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)
     await setOtp(email, otp);
 
-    // -------- Send OTP in the BACKGROUND: signup responds instantly and never fails
-    mailSender({ email, subject: "OTP Verification", otp }).catch((mailError) => {
+    // -------- Send OTP before confirming signup so mail failures are visible
+    try {
+      await mailSender({ email, subject: "OTP Verification", otp });
+    } catch (mailError) {
       console.error("Signup OTP email error:", mailError.message);
-    });
+      return res.status(503).json({
+        success: false,
+        message: "Could not send verification email. Please try resending the OTP.",
+      });
+    }
 
     return res.status(201).json({
       success: true,
