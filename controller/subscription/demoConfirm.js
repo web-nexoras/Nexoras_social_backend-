@@ -2,6 +2,7 @@ const Subscription = require("../../models/Subscription");
 const GroupMembership = require("../../models/GroupMembership");
 const Conversation = require("../../models/Conversation");
 const Group = require("../../models/Group");
+const { computeSubscriptionExpiry } = require("../../helpers/subscriptionDuration");
 
 // Demo confirm — activates a pending subscription after the user picks a local
 // mobile-banking method (bKash / Nagad / Rocket / Upay) on the custom payment screen.
@@ -22,7 +23,23 @@ const demoConfirm = async (req, res) => {
       return res.status(200).json({ success: true, message: "Subscription already active", subscription });
     }
 
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    // Never let the same person end up with 2 active records for one group.
+    const alreadyActive = await Subscription.findOne({
+      user: subscription.user,
+      group: subscription.group,
+      status: "active",
+      _id: { $ne: subscription._id },
+    });
+    if (alreadyActive) {
+      await subscription.deleteOne();
+      return res.status(200).json({
+        success: true,
+        message: "You already have an active subscription for this group",
+        subscription: alreadyActive,
+      });
+    }
+
+    const expiresAt = computeSubscriptionExpiry();
 
     subscription.status = "active";
     subscription.valId = `DEMO-${(method || "mobile").toUpperCase()}-${Date.now()}`;
@@ -31,12 +48,12 @@ const demoConfirm = async (req, res) => {
     await subscription.save();
 
     try {
-      await GroupMembership.create({
-        group: subscription.group,
-        user: subscription.user,
-        role: "member",
-        premiumExpiresAt: expiresAt,
-      });
+      // Upsert (not create) so renewals refresh the expiry on an existing membership
+      await GroupMembership.findOneAndUpdate(
+        { group: subscription.group, user: subscription.user },
+        { $set: { role: "member", premiumExpiresAt: expiresAt } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
 
       const group = await Group.findById(subscription.group);
       if (group?.conversation) {

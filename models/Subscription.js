@@ -26,6 +26,8 @@ const subscriptionSchema = new mongoose.Schema(
     valId: { type: String, trim: true },
     paidAt: { type: Date, default: null },
     expiresAt: { type: Date, default: null },
+    cancelledBy: { type: String, enum: ["admin", "user", "system", null], default: null },
+    cancelledAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

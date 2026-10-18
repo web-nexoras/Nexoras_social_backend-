@@ -7,6 +7,39 @@ const initSubscription = async (req, res) => {
     const group = await Group.findById(req.body.groupId);
     if (!group) return res.status(404).json({ success: false, message: "Group not found" });
 
+    // A user may only have ONE payment request in flight at a time.
+    // Admin rejecting/cancelling it frees the slot again.
+    const pendingRequest = await Subscription.findOne({
+      user: req.user._id,
+      status: "pending",
+    });
+
+    if (pendingRequest) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "You already have a payment request waiting. Admin must approve or cancel it before you can send another.",
+        subscriptionId: pendingRequest._id,
+        groupId: pendingRequest.group,
+      });
+    }
+
+    // And never double-subscribe to the same group.
+    const activeSub = await Subscription.findOne({
+      user: req.user._id,
+      group: group._id,
+      status: "active",
+    });
+
+    if (activeSub) {
+      return res.status(409).json({
+        success: false,
+        message: "You already have an active subscription for this group",
+        subscriptionId: activeSub._id,
+        expiresAt: activeSub.expiresAt,
+      });
+    }
+
     const tranId = `SUB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     const payload = {

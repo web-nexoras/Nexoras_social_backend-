@@ -3,6 +3,7 @@ const Subscription = require("../../models/Subscription");
 const GroupMembership = require("../../models/GroupMembership");
 const Conversation = require("../../models/Conversation");
 const Group = require("../../models/Group");
+const { computeSubscriptionExpiry } = require("../../helpers/subscriptionDuration");
 
 const paymentSuccess = async (req, res) => {
   try {
@@ -25,7 +26,23 @@ const paymentSuccess = async (req, res) => {
       return res.status(400).json({ success: false, message: "Payment validation failed", validation });
     }
 
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    // One person holds ONE active subscription per group — never a second record.
+    const alreadyActive = await Subscription.findOne({
+      user: subscription.user,
+      group: subscription.group,
+      status: "active",
+      _id: { $ne: subscription._id },
+    });
+    if (alreadyActive) {
+      await subscription.deleteOne();
+      return res.status(200).json({
+        success: true,
+        message: "You already have an active subscription for this group",
+        subscription: alreadyActive,
+      });
+    }
+
+    const expiresAt = computeSubscriptionExpiry();
 
     subscription.status = "active";
     subscription.valId = val_id;
@@ -34,12 +51,12 @@ const paymentSuccess = async (req, res) => {
     await subscription.save();
 
     try {
-      await GroupMembership.create({
-        group: subscription.group,
-        user: subscription.user,
-        role: "member",
-        premiumExpiresAt: expiresAt,
-      });
+      // Upsert so renewals refresh the expiry instead of failing on a duplicate key
+      await GroupMembership.findOneAndUpdate(
+        { group: subscription.group, user: subscription.user },
+        { $set: { role: "member", premiumExpiresAt: expiresAt } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
 
       const group = await Group.findById(subscription.group);
       if (group?.conversation) {
