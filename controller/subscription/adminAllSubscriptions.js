@@ -6,7 +6,9 @@ const Subscription = require("../../models/Subscription");
 const adminAllSubscriptions = async (req, res) => {
   try {
     if (req.user.role !== "admin") {
-      return res.status(403).json({ success: false, message: "Admin access required" });
+      return res
+        .status(403)
+        .json({ success: false, message: "Admin access required" });
     }
 
     const { status, group } = req.query;
@@ -39,7 +41,9 @@ const adminAllSubscriptions = async (req, res) => {
       group: s.group || null,
     }));
 
-    return res.status(200).json({ success: true, count: data.length, subscriptions: data });
+    return res
+      .status(200)
+      .json({ success: true, count: data.length, subscriptions: data });
   } catch (error) {
     console.error("Admin subscriptions error:", error);
     return res.status(500).json({ success: false, message: "Server error" });
