@@ -6,16 +6,32 @@ const getConversations = async (req, res) => {
     const userId = req.user._id;
     const conversations = await Conversation.find({ participants: userId })
       .populate("participants", "fullname email avatar role")
-      .sort({ lastMessageAt: -1 });
+      .sort({ lastMessageAt: -1 })
+      .lean();
 
-    const result = await Promise.all(
-      conversations.map(async (conv) => {
-        const lastMessage = await Message.findOne({ conversation: conv._id })
-          .sort({ createdAt: -1 })
-          .populate("sender", "fullname avatar");
-        return { ...conv.toObject(), lastMessage };
-      })
-    );
+    // One aggregation fetches the last message of every conversation (no N+1)
+    const lastMessages = await Message.aggregate([
+      { $match: { conversation: { $in: conversations.map((c) => c._id) } } },
+      { $sort: { createdAt: -1 } },
+      { $group: { _id: "$conversation", doc: { $first: "$$ROOT" } } },
+      { $replaceRoot: { newRoot: "$doc" } },
+      {
+        $lookup: {
+          from: "users",
+          localField: "sender",
+          foreignField: "_id",
+          as: "sender",
+          pipeline: [{ $project: { fullname: 1, avatar: 1 } }],
+        },
+      },
+      { $unwind: { path: "$sender", preserveNullAndEmptyArrays: true } },
+    ]);
+    const lastByConv = new Map(lastMessages.map((m) => [String(m.conversation), m]));
+
+    const result = conversations.map((conv) => ({
+      ...conv,
+      lastMessage: lastByConv.get(String(conv._id)) || null,
+    }));
 
     return res.status(200).json({ success: true, count: result.length, conversations: result });
   } catch (error) {

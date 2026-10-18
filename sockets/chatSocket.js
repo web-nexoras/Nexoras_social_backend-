@@ -4,6 +4,7 @@ const User = require("../models/User");
 const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
 const { safeSAdd, safeSRem } = require("../helpers/redis");
+const { getJwtSecret } = require("../helpers/authUtils");
 
 const userSockets = new Map();
 let ioInstance = null;
@@ -43,7 +44,7 @@ const initChatSocket = (server) => {
 
       if (!token) return next(new Error("Authentication required"));
 
-      const payload = jwt.verify(token, process.env.JWT_SEC);
+      const payload = jwt.verify(token, getJwtSecret());
       const user = await User.findById(payload.sub).select("fullname email avatar role isActive isVerified");
       if (!user || !user.isActive) return next(new Error("User not allowed"));
 
@@ -104,6 +105,11 @@ const initChatSocket = (server) => {
 
         const populated = await message.populate("sender", "fullname avatar");
         io.to(`conversation:${conversationId}`).emit("message:new", populated);
+        // Personal rooms — participants in other chats still get the popup + unread badge
+        conversation.participants.forEach((p) => {
+          const pid = p.toString();
+          if (pid !== userId) io.to(`user:${pid}`).emit("message:new", populated);
+        });
       } catch (error) {
         console.error("message:send error:", error.message);
       }
