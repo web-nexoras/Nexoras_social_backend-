@@ -18,8 +18,8 @@ const signup = async (req, res) => {
     if (!password || password.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 8 characters long" });
 
     // -------- Check existing user
-    const existingUser = await userSchema.findOne({ email });
-    if (existingUser) return res.status(409).json({ success: false, message: "User with this email already exists" });
+    // const existingUser = await userSchema.findOne({ email });
+    // if (existingUser) return res.status(409).json({ success: false, message: "User with this email already exists" });
 
     // -------- Generate OTP and create account (pending admin approval until verified + approved)
     const otp = generateOTP();
