@@ -1,15 +1,17 @@
-const { getRedisClient } = require("../../helpers/redis");
+const { safeGet, safeSet } = require("../../helpers/redis");
 
 // -----------profile controller
 const getProfile = async (req, res) => {
   try {
-    const redis = getRedisClient();
     const cacheKey = `profile:${req.user._id}`;
 
-    if (redis) {
-      const cached = await redis.get(cacheKey);
-      if (cached) {
+    // Cache is best-effort — Redis being down must never fail this endpoint.
+    const cached = await safeGet(cacheKey);
+    if (cached) {
+      try {
         return res.status(200).send(JSON.parse(cached));
+      } catch {
+        // corrupt cache entry — fall through and rebuild it
       }
     }
 
@@ -24,9 +26,7 @@ const getProfile = async (req, res) => {
       isApproved: req.user.isApproved,
     };
 
-    if (redis) {
-      await redis.set(cacheKey, JSON.stringify(profile), { EX: 300 });
-    }
+    await safeSet(cacheKey, JSON.stringify(profile), { EX: 300 });
 
     res.status(200).send(profile);
   } catch (error) {

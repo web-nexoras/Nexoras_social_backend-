@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { getRedisClient } = require("../helpers/redis");
+const { safeGet, safeSet } = require("../helpers/redis");
 
 const authMiddleware = async (req, res, next) => {
   const token = req.cookies?.accTkn || req.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -8,23 +8,23 @@ const authMiddleware = async (req, res, next) => {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SEC);
-    const redis = getRedisClient();
     const cacheKey = `authuser:${payload.sub}`;
     let user = null;
 
-    if (redis) {
-      const cached = await redis.get(cacheKey);
-      if (cached) {
+    // Cache read is best-effort: if Redis is down we simply hit the database.
+    const cached = await safeGet(cacheKey);
+    if (cached) {
+      try {
         user = User.hydrate(JSON.parse(cached));
+      } catch {
+        user = null;
       }
     }
 
     if (!user) {
       user = await User.findById(payload.sub).select("-password");
       if (!user) return res.status(401).json({ success: false, message: "User not found, token invalid" });
-      if (redis) {
-        await redis.set(cacheKey, JSON.stringify(user), { EX: 60 });
-      }
+      await safeSet(cacheKey, JSON.stringify(user), { EX: 60 });
     }
 
     req.user = user;

@@ -1,6 +1,6 @@
 const { uploadCloudinary, destroyFromCloudinary } = require("../../helpers/utils");
 const userSchema = require("../../models/User");
-const { getRedisClient } = require("../../helpers/redis");
+const { safeDel } = require("../../helpers/redis");
 
 // --------------update profile controller
 const updateProfile = async (req, res) => {
@@ -41,11 +41,8 @@ const updateProfile = async (req, res) => {
 
     await user.save();
 
-    const redis = getRedisClient();
-    if (redis) {
-      await redis.del(`profile:${req.user._id}`);
-      await redis.del(`authuser:${req.user._id}`);
-    }
+    // Invalidate caches (best-effort — a Redis outage must not fail the save)
+    await safeDel(`profile:${req.user._id}`, `authuser:${req.user._id}`);
 
     res.status(200).send({
       message: "Profile Updated",

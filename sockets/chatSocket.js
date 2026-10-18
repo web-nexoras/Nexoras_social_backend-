@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
-const { getRedisClient } = require("../helpers/redis");
+const { safeSAdd, safeSRem } = require("../helpers/redis");
 
 const userSockets = new Map();
 let ioInstance = null;
@@ -52,8 +52,7 @@ const initChatSocket = (server) => {
     if (!userSockets.has(userId)) userSockets.set(userId, new Set());
     userSockets.get(userId).add(socket.id);
 
-    const redis = getRedisClient();
-    if (redis) await redis.sAdd("online:users", userId);
+    await safeSAdd("online:users", userId);
     io.emit("user:online", { userId });
 
     // Personal room — used to notify this user about conversation-level events
@@ -137,7 +136,7 @@ const initChatSocket = (server) => {
       }
 
       if (!userSockets.has(userId)) {
-        if (redis) await redis.sRem("online:users", userId);
+        await safeSRem("online:users", userId);
         io.emit("user:offline", { userId, lastSeen: new Date() });
       }
     });
