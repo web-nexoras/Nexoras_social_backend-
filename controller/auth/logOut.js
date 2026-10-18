@@ -16,12 +16,8 @@ const logout = async (req, res) => {
     }
 
     // -------- Clear auth cookies
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    };
+    const { getCookieOptions } = require("../../helpers/cookieOptions");
+    const cookieOptions = getCookieOptions();
     return res
       .clearCookie("accTkn", cookieOptions)
       .clearCookie("refTkn", cookieOptions)

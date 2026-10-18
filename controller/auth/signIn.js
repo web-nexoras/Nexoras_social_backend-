@@ -51,12 +51,8 @@ const signin = async (req, res) => {
     await safeSet(`authuser:${user._id}`, JSON.stringify(cachedUser), { EX: 60 });
 
     // -------- Send auth cookies
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    };
+    const { getCookieOptions } = require("../../helpers/cookieOptions");
+    const cookieOptions = getCookieOptions();
     return res
       .status(200)
       .cookie("accTkn", accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 })
@@ -64,6 +60,8 @@ const signin = async (req, res) => {
       .json({
         success: true,
         message: "Signin successful",
+        accessToken,
+        refreshToken,
         user: { _id: user._id, fullname: user.fullname, email: user.email, role: user.role },
       });
   } catch (error) {

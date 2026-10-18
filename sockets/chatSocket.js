@@ -10,10 +10,18 @@ let ioInstance = null;
 
 const getIO = () => ioInstance;
 
+const { isOriginAllowed } = require("../helpers/corsConfig");
+
 const initChatSocket = (server) => {
   const io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_URL || "http://localhost:3000",
+      origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error("CORS origin not allowed"));
+        }
+      },
       credentials: true,
     },
   });

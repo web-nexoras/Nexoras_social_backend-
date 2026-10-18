@@ -3,7 +3,7 @@ const User = require("../../models/User");
 const { generateAccessToken, generateRefreshToken, hashToken } = require("../../helpers/authUtils");
 
 const refreshToken = async (req, res) => {
-  const token = req.cookies?.refTkn;
+  const token = req.cookies?.refTkn || req.body?.refreshToken;
   if (!token) return res.status(401).json({ success: false, message: "Refresh token is required" });
   try {
     const payload = jwt.verify(token, process.env.JWT_REFRESH_SEC || process.env.JWT_SEC);
@@ -13,10 +13,16 @@ const refreshToken = async (req, res) => {
     const nextRefreshToken = generateRefreshToken(user);
     user.refreshTokenHash = hashToken(nextRefreshToken);
     await user.save({ validateBeforeSave: false });
-    const opts = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" };
+    const { getCookieOptions } = require("../../helpers/cookieOptions");
+    const opts = getCookieOptions();
     res.cookie("accTkn", accessToken, { ...opts, maxAge: 15 * 60 * 1000 });
     res.cookie("refTkn", nextRefreshToken, { ...opts, maxAge: 15 * 24 * 60 * 60 * 1000 });
-    return res.json({ success: true, message: "Session refreshed" });
+    return res.json({
+      success: true,
+      message: "Session refreshed",
+      accessToken,
+      refreshToken: nextRefreshToken,
+    });
   } catch (_error) {
     return res.status(401).json({ success: false, message: "Invalid or expired refresh token" });
   }

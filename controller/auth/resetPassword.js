@@ -27,7 +27,8 @@ const resetPassword = async (req, res) => {
     user.refreshTokenHash = undefined;
     await user.save();
 
-    const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" };
+    const { getCookieOptions } = require("../../helpers/cookieOptions");
+    const cookieOptions = getCookieOptions();
     res.clearCookie("accTkn", cookieOptions);
     res.clearCookie("refTkn", cookieOptions);
     return res.status(200).json({ success: true, message: "Password reset successfully" });

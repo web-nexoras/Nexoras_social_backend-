@@ -18,13 +18,10 @@ const PORT = process.env.PORT || 8000;
 const app = express();
 const server = http.createServer(app);
 
+const { corsOptions } = require("./helpers/corsConfig");
+
 // ---------- CORS ----------
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL || true,
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
 
 // ---------- Middleware 
 app.use(express.json());
