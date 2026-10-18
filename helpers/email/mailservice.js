@@ -1,6 +1,14 @@
 const nodemailer = require("nodemailer");
 const { emailTemp } = require("./emailTemplete");
 
+// Fail fast: default nodemailer timeouts are 120s+ — a bad/slow mail server would hang
+// the request for minutes. These keep every mail attempt under ~20 seconds.
+const MAIL_TIMEOUTS = {
+  connectionTimeout: 15000,
+  greetingTimeout: 15000,
+  socketTimeout: 20000,
+};
+
 // Create Transporter (SMTP-first, Gmail fallback for local dev)
 const transporter = process.env.SMTP_HOST
   ? nodemailer.createTransport({
@@ -11,6 +19,7 @@ const transporter = process.env.SMTP_HOST
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
       },
+      ...MAIL_TIMEOUTS,
     })
   : nodemailer.createTransport({
       service: "gmail",
@@ -18,6 +27,7 @@ const transporter = process.env.SMTP_HOST
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS,
       },
+      ...MAIL_TIMEOUTS,
     });
 
 // Send Mail

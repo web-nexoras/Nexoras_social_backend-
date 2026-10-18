@@ -37,14 +37,10 @@ const signup = async (req, res) => {
     // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)
     await setOtp(email, otp);
 
-    // -------- Send OTP to user's email
-    try {
-      await mailSender({ email, subject: "OTP Verification", otp });
-    } catch (mailError) {
-      await userSchema.deleteOne({ _id: user._id });
+    // -------- Send OTP in the BACKGROUND: signup responds instantly and never fails
+    mailSender({ email, subject: "OTP Verification", otp }).catch((mailError) => {
       console.error("Signup OTP email error:", mailError.message);
-      return res.status(503).json({ success: false, message: "Failed to send OTP email. Check mail configuration." });
-    }
+    });
 
     return res.status(201).json({
       success: true,
