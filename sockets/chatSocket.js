@@ -59,6 +59,9 @@ const initChatSocket = (server) => {
     // Personal room — used to notify this user about conversation-level events
     socket.join(`user:${userId}`);
 
+    // Send the current online users to this newly connected client
+    socket.emit("presence:list", { onlineUserIds: Array.from(userSockets.keys()) });
+
     socket.on("chat:join", async ({ conversationId }) => {
       try {
         if (!conversationId) return;

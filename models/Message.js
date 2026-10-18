@@ -5,6 +5,7 @@ const messageSchema = new mongoose.Schema(
     conversation: { type: mongoose.Schema.Types.ObjectId, ref: "Conversation", required: true, index: true },
     sender: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     text: { type: String, trim: true, maxlength: 2000 },
+    editedAt: { type: Date, default: null },
     attachments: [{ type: String, trim: true }],
     readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
