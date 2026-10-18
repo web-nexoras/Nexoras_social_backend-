@@ -3,8 +3,12 @@ const User = require("../models/User");
 const { safeGet, safeSet } = require("../helpers/redis");
 
 const authMiddleware = async (req, res, next) => {
-  const headerToken = req.get("authorization")?.replace(/^Bearer\s+/i, "");
-  const cookieToken = req.cookies?.accTkn;
+  let headerToken = req.get("authorization")?.replace(/^Bearer\s+/i, "")?.trim();
+  let cookieToken = req.cookies?.accTkn;
+
+  if (!headerToken || headerToken === "undefined" || headerToken === "null") headerToken = null;
+  if (!cookieToken || cookieToken === "undefined" || cookieToken === "null") cookieToken = null;
+
   const token = headerToken || cookieToken;
 
   if (!token) return res.status(401).json({ success: false, message: "Authentication required" });

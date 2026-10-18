@@ -62,7 +62,17 @@ const signin = async (req, res) => {
         message: "Signin successful",
         accessToken,
         refreshToken,
-        user: { _id: user._id, fullname: user.fullname, email: user.email, role: user.role },
+        user: {
+          _id: user._id,
+          fullname: user.fullname,
+          email: user.email,
+          role: user.role,
+          avatar: user.avatar,
+          address: user.address,
+          isVerified: user.isVerified,
+          isApproved: user.isApproved,
+          isActive: user.isActive,
+        },
       });
   } catch (error) {
     console.error("Signin error:", error);
