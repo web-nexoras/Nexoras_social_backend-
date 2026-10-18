@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { safeGet, safeSet } = require("../helpers/redis");
+const { getJwtSecret } = require("../helpers/authUtils");
 
 const authMiddleware = async (req, res, next) => {
   let headerToken = req.get("authorization")?.replace(/^Bearer\s+/i, "")?.trim();
@@ -14,13 +15,14 @@ const authMiddleware = async (req, res, next) => {
   if (!token) return res.status(401).json({ success: false, message: "Authentication required" });
 
   let payload = null;
+  const secret = getJwtSecret();
   try {
-    payload = jwt.verify(token, process.env.JWT_SEC);
+    payload = jwt.verify(token, secret);
   } catch (_error) {
     // If header token was invalid/expired but cookie exists, attempt fallback
     if (headerToken && cookieToken && token === headerToken) {
       try {
-        payload = jwt.verify(cookieToken, process.env.JWT_SEC);
+        payload = jwt.verify(cookieToken, secret);
       } catch {
         return res.status(401).json({ success: false, message: "Invalid or expired access token" });
       }

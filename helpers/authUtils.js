@@ -10,29 +10,41 @@ function isValidEmail(email) {
 const generateOTP = () => crypto.randomInt(100000, 1000000).toString();
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
+const getJwtSecret = () => {
+  return String(process.env.JWT_SEC || "fallback_default_access_secret").trim().replace(/^["']|["']$/g, "");
+};
+
+const getJwtRefreshSecret = () => {
+  return String(process.env.JWT_REFRESH_SEC || process.env.JWT_SEC || "fallback_default_refresh_secret").trim().replace(/^["']|["']$/g, "");
+};
+
 //-------Access Token Generate
 const generateAccessToken = (user) => {
+  let ttl = String(process.env.ACCESS_TOKEN_TTL || "15m").trim().replace(/^["']|["']$/g, "");
+  if (/^\d+$/.test(ttl)) ttl = `${ttl}m`;
   return jwt.sign(
     {
       sub: user._id.toString(),
       email: user.email,
       role: user.role,
     },
-    process.env.JWT_SEC,
-    { expiresIn: process.env.ACCESS_TOKEN_TTL || "15m" },
+    getJwtSecret(),
+    { expiresIn: ttl || "15m" },
   );
 };
 
 // ---------refresh token generate
 const generateRefreshToken = (user) => {
+  let ttl = String(process.env.REFRESH_TOKEN_TTL || "15d").trim().replace(/^["']|["']$/g, "");
+  if (/^\d+$/.test(ttl)) ttl = `${ttl}d`;
   return jwt.sign(
     {
       sub: user._id.toString(),
       email: user.email,
       role: user.role,
     },
-    process.env.JWT_REFRESH_SEC || process.env.JWT_SEC,
-    { expiresIn: process.env.REFRESH_TOKEN_TTL || "15d" },
+    getJwtRefreshSecret(),
+    { expiresIn: ttl || "15d" },
   );
 };
 
@@ -64,5 +76,7 @@ module.exports = {
   generateRefreshToken,
   hashToken,
   uploadCloudinary,
-  destroyFromCloudinary
+  destroyFromCloudinary,
+  getJwtSecret,
+  getJwtRefreshSecret,
 };
