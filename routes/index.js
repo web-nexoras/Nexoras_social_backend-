@@ -11,6 +11,9 @@ const chatRoutes = require("./chat/index");
 const groupRoutes = require("./group/index");
 const subscriptionRoutes = require("./subscription/index");
 const userRoutes = require("./user/index");
+const postRoutes = require("./post/index");
+const storyRoutes = require("./story/index");
+const followRoutes = require("./follow/index");
 
 router.use(baseUrl, authRoutes);
 router.use(`${baseUrl}/friends`, friendsRoutes);
@@ -18,5 +21,8 @@ router.use(`${baseUrl}/chat`, chatRoutes);
 router.use(`${baseUrl}/groups`, groupRoutes);
 router.use(`${baseUrl}/payments`, subscriptionRoutes);
 router.use(`${baseUrl}/users`, userRoutes);
+router.use(`${baseUrl}/posts`, postRoutes);
+router.use(`${baseUrl}/stories`, storyRoutes);
+router.use(`${baseUrl}/follows`, followRoutes);
 
 module.exports = router;

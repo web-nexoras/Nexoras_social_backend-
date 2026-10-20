@@ -23,6 +23,8 @@ const userSchema = new mongoose.Schema(
     // Approval workflow: pending → approved | rejected (admin decides)
     status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
     isActive: { type: Boolean, default: true },
+    followersCount: { type: Number, default: 0 },
+    followingCount: { type: Number, default: 0 },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
     refreshTokenHash: { type: String, select: false },
