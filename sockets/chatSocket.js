@@ -155,9 +155,9 @@ const initChatSocket = (server) => {
       if (!to || !candidate) return;
       io.to(`user:${to}`).emit("call:ice", { from: userId, candidate });
     });
-    socket.on("call:end", ({ to }) => {
+    socket.on("call:end", ({ to, reason }) => {
       if (!to) return;
-      io.to(`user:${to}`).emit("call:end", { from: userId });
+      io.to(`user:${to}`).emit("call:end", { from: userId, reason: reason || null });
     });
 
     socket.on("disconnect", async () => {

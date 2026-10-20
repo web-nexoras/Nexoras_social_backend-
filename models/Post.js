@@ -12,6 +12,7 @@ const postSchema = new mongoose.Schema(
     commentsCount: { type: Number, default: 0 },
     sharesCount: { type: Number, default: 0 },
     savesCount: { type: Number, default: 0 },
+    sharedPost: { type: mongoose.Schema.Types.ObjectId, ref: "Post", default: null },
   },
   { timestamps: true },
 );

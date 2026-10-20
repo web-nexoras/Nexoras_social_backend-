@@ -17,6 +17,7 @@ const { deleteComment } = require("../../controller/post/deleteComment");
 const { savePost, getSavedPosts } = require("../../controller/post/savePost");
 const { sharePost } = require("../../controller/post/sharePost");
 const { getPostsByHashtag } = require("../../controller/post/getPostsByHashtag");
+const { getReactions } = require("../../controller/post/getReactions");
 
 router.use(authMiddleware, checkActive);
 
@@ -29,6 +30,7 @@ router.delete("/:id", deletePost);
 router.post("/:id/share", sharePost);
 router.post("/:id/save", savePost);
 router.post("/:targetType/:targetId/react", toggleReaction);
+router.get("/:targetType/:targetId/reactions", getReactions);
 router.post("/:postId/comments", addComment);
 router.get("/:postId/comments", getComments);
 router.put("/comments/:id", updateComment);

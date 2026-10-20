@@ -6,7 +6,8 @@ const createPost = async (req, res) => {
     const text = String(req.body.text || "").trim();
     const files = req.files || (req.file ? [req.file] : []);
 
-    if (!text && !files.length) {
+    const sharedPostId = req.body.sharedPostId;
+    if (!text && !files.length && !sharedPostId) {
       return res.status(400).json({ success: false, message: "Text or image is required" });
     }
 
@@ -25,6 +26,7 @@ const createPost = async (req, res) => {
       attachments,
       hashtags: [...new Set(hashtags)],
       visibility: req.body.visibility === "friends" ? "friends" : "public",
+      sharedPost: sharedPostId || null,
     });
 
     const populated = await post.populate("author", "fullname avatar role");
