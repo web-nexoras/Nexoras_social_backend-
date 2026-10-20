@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { User, FriendRequest, areFriends } = require("../../services/friendsService");
+const { createNotification } = require("../../helpers/notification");
 
 const sendFriendRequest = async (req, res) => {
   try {
@@ -42,6 +43,14 @@ const sendFriendRequest = async (req, res) => {
     }
 
     const request = await FriendRequest.create({ sender: senderId, receiver: receiverId });
+    await createNotification({
+      recipient: receiverId,
+      sender: senderId,
+      type: "friend_request",
+      title: "New friend request",
+      body: `${req.user.fullname} sent you a friend request`,
+      data: { requestId: request._id, userId: senderId },
+    });
     return res.status(201).json({ success: true, message: "Friend request sent", request });
   } catch (error) {
     if (error.code === 11000) {

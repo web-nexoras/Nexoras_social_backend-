@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { FriendRequest, createFriendshipIfNotExists } = require("../../services/friendsService");
+const { createNotification } = require("../../helpers/notification");
 
 const acceptRequest = async (req, res) => {
   try {
@@ -20,6 +21,15 @@ const acceptRequest = async (req, res) => {
 
     request.status = "accepted";
     await request.save();
+
+    await createNotification({
+      recipient: request.sender,
+      sender: req.user._id,
+      type: "friend_accept",
+      title: "Friend request accepted",
+      body: `${req.user.fullname} accepted your friend request`,
+      data: { requestId: request._id, userId: req.user._id },
+    });
 
     return res.status(200).json({ success: true, message: "Friend request accepted" });
   } catch (error) {

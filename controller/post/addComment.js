@@ -1,6 +1,7 @@
 const Comment = require("../../models/Comment");
 const Post = require("../../models/Post");
 const mongoose = require("mongoose");
+const { createNotification } = require("../../helpers/notification");
 
 const addComment = async (req, res) => {
   try {
@@ -29,6 +30,28 @@ const addComment = async (req, res) => {
     if (parent) await Comment.findByIdAndUpdate(parentId, { $inc: { repliesCount: 1 } });
 
     const populated = await comment.populate("author", "fullname avatar role");
+
+    if (post.author.toString() !== req.user._id.toString()) {
+      await createNotification({
+        recipient: post.author,
+        sender: req.user._id,
+        type: "comment",
+        title: "New comment",
+        body: `${req.user.fullname} commented on your post`,
+        data: { postId: post._id, commentId: comment._id },
+      });
+    }
+    if (parent && parent.author.toString() !== req.user._id.toString()) {
+      await createNotification({
+        recipient: parent.author,
+        sender: req.user._id,
+        type: "reply",
+        title: "New reply",
+        body: `${req.user.fullname} replied to your comment`,
+        data: { postId: post._id, commentId: comment._id },
+      });
+    }
+
     return res.status(201).json({ success: true, comment: populated });
   } catch (error) {
     console.error("Add comment error:", error);

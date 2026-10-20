@@ -14,6 +14,7 @@ const userRoutes = require("./user/index");
 const postRoutes = require("./post/index");
 const storyRoutes = require("./story/index");
 const followRoutes = require("./follow/index");
+const notificationRoutes = require("./notification/index");
 
 router.use(baseUrl, authRoutes);
 router.use(`${baseUrl}/friends`, friendsRoutes);
@@ -24,5 +25,6 @@ router.use(`${baseUrl}/users`, userRoutes);
 router.use(`${baseUrl}/posts`, postRoutes);
 router.use(`${baseUrl}/stories`, storyRoutes);
 router.use(`${baseUrl}/follows`, followRoutes);
+router.use(`${baseUrl}/notifications`, notificationRoutes);
 
 module.exports = router;
