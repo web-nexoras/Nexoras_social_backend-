@@ -2,13 +2,16 @@ const { emailTemp } = require("./emailTemplete");
 
 const parseFrom = (value) => {
   const match = (value || "").match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
-  if (match) return { name: match[1].trim() || "Nexora Social", email: match[2].trim() };
+  if (match)
+    return { name: match[1].trim() || "Nexora Social", email: match[2].trim() };
   return { name: "Nexora Social", email: (value || "").trim() };
 };
 
 const mailSender = async ({ email, subject, otp, resetLink }) => {
   if (process.env.NODE_ENV !== "production") {
-    console.log(`[DEV] ${subject} → ${email} | OTP: ${otp || "-"} | Link: ${resetLink || "-"}`);
+    console.log(
+      `[DEV] ${subject} → ${email} | OTP: ${otp || "-"} | Link: ${resetLink || "-"}`,
+    );
   }
 
   const sender = parseFrom(process.env.MAIL_FROM);
