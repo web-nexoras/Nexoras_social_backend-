@@ -1,6 +1,8 @@
 const Group = require("../../models/Group");
 const GroupMembership = require("../../models/GroupMembership");
 const Subscription = require("../../models/Subscription");
+const Conversation = require("../../models/Conversation");
+const Message = require("../../models/Message");
 
 const deleteGroup = async (req, res) => {
   try {
@@ -13,6 +15,10 @@ const deleteGroup = async (req, res) => {
 
     await GroupMembership.deleteMany({ group: group._id });
     await Subscription.deleteMany({ group: group._id });
+    if (group.conversation) {
+      await Message.deleteMany({ conversation: group.conversation });
+      await Conversation.deleteOne({ _id: group.conversation });
+    }
     await group.deleteOne();
 
     return res.status(200).json({ success: true, message: "Group deleted" });

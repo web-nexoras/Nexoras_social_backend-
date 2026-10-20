@@ -29,9 +29,10 @@ const getSuggestions = async (req, res) => {
     };
 
     if (req.query.search) {
+      const q = String(req.query.search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { fullname: { $regex: String(req.query.search).trim(), $options: "i" } },
-        { email: { $regex: String(req.query.search).trim(), $options: "i" } },
+        { fullname: { $regex: q, $options: "i" } },
+        { email: { $regex: q, $options: "i" } },
       ];
     }
 

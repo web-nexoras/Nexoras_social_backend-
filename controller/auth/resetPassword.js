@@ -24,8 +24,8 @@ const resetPassword = async (req, res) => {
     user.password = password;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
-    user.refreshTokenHash = undefined;
     await user.save();
+    await userSchema.findByIdAndUpdate(user._id, { $unset: { refreshTokenHash: 1 } });
 
     const { getCookieOptions } = require("../../helpers/cookieOptions");
     const cookieOptions = getCookieOptions();

@@ -23,18 +23,53 @@ const createOrGetDirectConversation = async (req, res) => {
       return res.status(403).json({ success: false, message: "You can only chat with friends" });
     }
 
+    const pairKey = [userId.toString(), targetId.toString()].sort().join(":");
+
+    // Prefer the canonical pairKey lookup; fall back to the legacy participant query
+    // so pre-existing conversations (without pairKey) are reused instead of duplicated.
     let conversation = await Conversation.findOne({
       type: "direct",
-      participants: { $all: [userId, targetId], $size: 2 },
+      pairKey,
     }).populate("participants", "fullname email avatar role");
 
     if (!conversation) {
-      conversation = await Conversation.create({
+      conversation = await Conversation.findOne({
         type: "direct",
-        participants: [userId, targetId],
-        createdBy: userId,
-      });
-      conversation = await conversation.populate("participants", "fullname email avatar role");
+        participants: { $all: [userId, targetId], $size: 2 },
+      }).populate("participants", "fullname email avatar role");
+      // Backfill pairKey on the legacy document so future lookups are canonical.
+      if (conversation && !conversation.pairKey) {
+        conversation.pairKey = pairKey;
+        await conversation.save();
+      }
+    }
+
+    if (!conversation) {
+      try {
+        conversation = await Conversation.create({
+          type: "direct",
+          participants: [userId, targetId],
+          createdBy: userId,
+          pairKey,
+        });
+        conversation = await conversation.populate("participants", "fullname email avatar role");
+      } catch (error) {
+        // Race condition: another request created it first — fetch it.
+        if (error.code === 11000) {
+          conversation = await Conversation.findOne({ type: "direct", pairKey }).populate(
+            "participants",
+            "fullname email avatar role",
+          );
+          if (!conversation) {
+            conversation = await Conversation.findOne({
+              type: "direct",
+              participants: { $all: [userId, targetId], $size: 2 },
+            }).populate("participants", "fullname email avatar role");
+          }
+        } else {
+          throw error;
+        }
+      }
     }
 
     return res.status(200).json({ success: true, conversation });

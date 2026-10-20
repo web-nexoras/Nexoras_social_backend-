@@ -15,6 +15,9 @@ const updateGroup = async (req, res) => {
     }
 
     const { name, description, image, price, currency } = req.body;
+    if (price !== undefined && (!Number.isFinite(Number(price)) || Number(price) < 0)) {
+      return res.status(400).json({ success: false, message: "Valid price is required" });
+    }
     if (name !== undefined) group.name = String(name).trim();
     if (description !== undefined) group.description = String(description).trim();
     if (image !== undefined) group.image = String(image).trim();
@@ -22,6 +25,17 @@ const updateGroup = async (req, res) => {
     if (currency !== undefined) group.currency = String(currency).trim();
 
     await group.save();
+
+    const Conversation = require("../../models/Conversation");
+    if (group.conversation) {
+      const convUpdate = {};
+      if (name !== undefined) convUpdate.groupName = group.name;
+      if (image !== undefined) convUpdate.groupImage = group.image;
+      if (Object.keys(convUpdate).length) {
+        await Conversation.findByIdAndUpdate(group.conversation, convUpdate);
+      }
+    }
+
     return res.status(200).json({ success: true, message: "Group updated", group });
   } catch (error) {
     console.error("Update group error:", error);

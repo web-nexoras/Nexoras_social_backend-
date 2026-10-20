@@ -16,9 +16,10 @@ const getAllUsers = async (req, res) => {
       filter.status = req.query.approval;
     }
     if (req.query.search) {
+      const q = String(req.query.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { fullname: { $regex: req.query.search, $options: "i" } },
-        { email: { $regex: req.query.search, $options: "i" } },
+        { fullname: { $regex: q, $options: "i" } },
+        { email: { $regex: q, $options: "i" } },
       ];
     }
 

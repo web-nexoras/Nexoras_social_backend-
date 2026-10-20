@@ -12,7 +12,7 @@ const createGroup = async (req, res) => {
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: "Group name is required" });
     }
-    if (price === undefined || price === null || Number(price) < 0) {
+    if (price === undefined || price === null || !Number.isFinite(Number(price)) || Number(price) < 0) {
       return res.status(400).json({ success: false, message: "Valid price is required" });
     }
 

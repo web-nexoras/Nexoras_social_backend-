@@ -4,7 +4,8 @@ const { FriendRequest, Friendship } = require("../../services/friendsService");
 const searchUsers = async (req, res) => {
   try {
     const me = req.user._id;
-    const q = String(req.query.q || "").trim();
+    const rawQ = String(req.query.q || "").trim();
+    const q = rawQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     if (!q) {
       return res.status(200).json({ success: true, count: 0, users: [] });

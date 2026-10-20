@@ -9,6 +9,8 @@ const conversationSchema = new mongoose.Schema(
     isPremium: { type: Boolean, default: false },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     lastMessageAt: { type: Date, default: Date.now },
+    // Canonical key for direct conversations (sorted participant ids) to prevent duplicates.
+    pairKey: { type: String, sparse: true, unique: true },
   },
   { timestamps: true }
 );

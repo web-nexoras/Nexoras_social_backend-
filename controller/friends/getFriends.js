@@ -10,10 +10,14 @@ const getFriends = async (req, res) => {
       .populate("userB", "fullname email avatar role")
       .sort({ createdAt: -1 });
 
-    const friends = friendships.map((f) => {
-      const other = f.userA._id.toString() === userId.toString() ? f.userB : f.userA;
-      return { friendshipId: f._id, friend: other, since: f.createdAt };
-    });
+    const friends = friendships
+      .map((f) => {
+        if (!f.userA || !f.userB) return null;
+        const other = f.userA._id.toString() === userId.toString() ? f.userB : f.userA;
+        if (!other) return null;
+        return { friendshipId: f._id, friend: other, since: f.createdAt };
+      })
+      .filter(Boolean);
 
     return res.status(200).json({ success: true, count: friends.length, friends });
   } catch (error) {

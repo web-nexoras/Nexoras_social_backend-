@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const userSchema = require("../../models/User");
+const { getJwtRefreshSecret } = require("../../helpers/authUtils");
 
 // ---------------- Logout Controller
 const logout = async (req, res) => {
@@ -8,7 +9,7 @@ const logout = async (req, res) => {
     const refreshToken = req.cookies?.refTkn;
     if (refreshToken) {
       try {
-        const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SEC || process.env.JWT_SEC);
+        const decoded = jwt.verify(refreshToken, getJwtRefreshSecret());
         await userSchema.findByIdAndUpdate(decoded.sub, { $unset: { refreshTokenHash: 1 } });
       } catch (_error) {
         // Expired/invalid tokens are still cleared from the browser.

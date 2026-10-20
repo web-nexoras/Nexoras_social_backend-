@@ -29,6 +29,10 @@ const deleteConversation = async (req, res) => {
     // If this conversation backs a group, remove the group too so nothing is orphaned
     const group = await Group.findOne({ conversation: conversation._id });
     if (group) {
+      // Group-backed conversations carry premium memberships; only admins may tear them down.
+      if (!isAdmin) {
+        return res.status(403).json({ success: false, message: "Only admins can delete a group conversation" });
+      }
       await GroupMembership.deleteMany({ group: group._id });
       await Subscription.deleteMany({ group: group._id });
       await group.deleteOne();

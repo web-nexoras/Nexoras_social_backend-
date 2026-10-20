@@ -11,7 +11,8 @@ const getMembers = async (req, res) => {
       "fullname email avatar role"
     );
 
-    return res.status(200).json({ success: true, count: memberships.length, members: memberships });
+    const valid = memberships.filter((m) => m.user);
+    return res.status(200).json({ success: true, count: valid.length, members: valid });
   } catch (error) {
     console.error("Get members error:", error);
     return res.status(500).json({ success: false, message: "Server error" });

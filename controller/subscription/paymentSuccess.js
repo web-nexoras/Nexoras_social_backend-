@@ -13,6 +13,11 @@ const paymentSuccess = async (req, res) => {
     const subscription = await Subscription.findOne({ transactionId: tran_id });
     if (!subscription) return res.status(404).json({ success: false, message: "Subscription not found" });
 
+    // Idempotent: a replayed success callback must not extend the expiry.
+    if (subscription.status === "active") {
+      return res.status(200).json({ success: true, message: "Subscription already active", subscription });
+    }
+
     if (status && status.toUpperCase() !== "VALID") {
       subscription.status = "failed";
       await subscription.save();
@@ -24,6 +29,23 @@ const paymentSuccess = async (req, res) => {
       subscription.status = "failed";
       await subscription.save();
       return res.status(400).json({ success: false, message: "Payment validation failed", validation });
+    }
+
+    // Guard against a valid val_id being replayed for a different transaction/amount.
+    if (validation.tran_id && validation.tran_id !== tran_id) {
+      subscription.status = "failed";
+      await subscription.save();
+      return res.status(400).json({ success: false, message: "Transaction mismatch during validation" });
+    }
+    if (validation.amount !== undefined && Number(validation.amount) !== Number(subscription.amount)) {
+      subscription.status = "failed";
+      await subscription.save();
+      return res.status(400).json({ success: false, message: "Amount mismatch during validation" });
+    }
+    if (validation.currency && validation.currency !== subscription.currency) {
+      subscription.status = "failed";
+      await subscription.save();
+      return res.status(400).json({ success: false, message: "Currency mismatch during validation" });
     }
 
     // One person holds ONE active subscription per group — never a second record.

@@ -6,7 +6,8 @@ const paymentCancel = async (req, res) => {
     if (!tran_id) return res.status(400).json({ success: false, message: "Transaction ID is required" });
 
     const subscription = await Subscription.findOne({ transactionId: tran_id });
-    if (subscription) {
+    // Never downgrade an already-active subscription via a (possibly replayed) cancel callback.
+    if (subscription && subscription.status === "pending") {
       subscription.status = "cancelled";
       await subscription.save();
     }

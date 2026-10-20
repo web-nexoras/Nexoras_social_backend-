@@ -1,10 +1,14 @@
 const mongoose = require("mongoose");
 const User = require("../../models/User");
+const { safeDel } = require("../../helpers/redis");
 
 const toggleActive = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
+    if (req.params.id === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: "You cannot deactivate your own account" });
     }
 
     const user = await User.findById(req.params.id);
@@ -12,6 +16,8 @@ const toggleActive = async (req, res) => {
 
     user.isActive = !user.isActive;
     await user.save();
+
+    await safeDel(`authuser:${user._id}`, `profile:${user._id}`);
 
     return res.status(200).json({
       success: true,

@@ -31,7 +31,11 @@ const updateProfile = async (req, res) => {
           imgBuffer: avatar.buffer,
         });
 
-        if (user.avatar) destroyFromCloudinary(user.avatar);
+        if (user.avatar) {
+          destroyFromCloudinary(user.avatar).catch((err) =>
+            console.error("Cloudinary destroy error:", err?.message || err),
+          );
+        }
         user.avatar = avatarUrl;
       } catch (error) {
         console.log("Cloudinary upload error", error);

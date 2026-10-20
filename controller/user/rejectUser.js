@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const User = require("../../models/User");
+const { safeDel } = require("../../helpers/redis");
 
 const rejectUser = async (req, res) => {
   try {
@@ -14,6 +15,8 @@ const rejectUser = async (req, res) => {
     user.isActive = false;
     user.status = "rejected";
     await user.save();
+
+    await safeDel(`authuser:${user._id}`, `profile:${user._id}`);
 
     return res.status(200).json({ success: true, message: "User rejected", user });
   } catch (error) {
