@@ -145,6 +145,7 @@ const initChatSocket = (server) => {
     // ---- WebRTC signaling (relay to target user) ----
     socket.on("call:offer", ({ to, offer, callType }) => {
       if (!to || !offer) return;
+      console.log(`[call] offer ${userId} -> ${to}`);
       io.to(`user:${to}`).emit("call:offer", { from: userId, offer, callType });
     });
     socket.on("call:answer", ({ to, answer }) => {
@@ -158,6 +159,39 @@ const initChatSocket = (server) => {
     socket.on("call:end", ({ to, reason }) => {
       if (!to) return;
       io.to(`user:${to}`).emit("call:end", { from: userId, reason: reason || null });
+    });
+
+    // Call log — the caller records the finished call as a system message
+    // inside their direct conversation ("Missed video call", "Voice call · 02:15").
+    socket.on("call:log", async ({ conversationId, callType, status, durationSec, startedAt }) => {
+      try {
+        if (!conversationId) return;
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation) return;
+        const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId);
+        if (!isParticipant) return;
+        const message = await Message.create({
+          conversation: conversationId,
+          sender: userId,
+          text: "",
+          callMeta: {
+            callType: callType === "video" ? "video" : "audio",
+            status: ["completed", "missed", "declined", "cancelled"].includes(status) ? status : "completed",
+            durationSec: Math.max(0, Number(durationSec) || 0),
+            startedAt: startedAt ? new Date(startedAt) : new Date(),
+          },
+        });
+        conversation.lastMessageAt = new Date();
+        await conversation.save();
+        const populated = await message.populate("sender", "fullname avatar");
+        io.to(`conversation:${conversationId}`).emit("message:new", populated);
+        conversation.participants.forEach((p) => {
+          const pid = p.toString();
+          if (pid !== userId) io.to(`user:${pid}`).emit("message:new", populated);
+        });
+      } catch (error) {
+        console.error("call:log error:", error.message);
+      }
     });
 
     socket.on("disconnect", async () => {

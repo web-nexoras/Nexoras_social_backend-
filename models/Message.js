@@ -15,6 +15,13 @@ const messageSchema = new mongoose.Schema(
     deliveredTo: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    // Call-history bubble in the conversation (video/voice call log)
+    callMeta: {
+      callType: { type: String, enum: ["audio", "video", null], default: null },
+      status: { type: String, enum: ["completed", "missed", "declined", "cancelled", null], default: null },
+      durationSec: { type: Number, default: 0 },
+      startedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );
