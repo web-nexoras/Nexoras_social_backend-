@@ -12,6 +12,7 @@ const { deleteGroup } = require("../../controller/group/deleteGroup");
 const { addMembers } = require("../../controller/group/addMembers");
 const { getMembers } = require("../../controller/group/getMembers");
 const { getSubscribers } = require("../../controller/group/getSubscribers");
+const { changeRole, kickMember, banMember, muteMember, toggleAnnouncement } = require("../../controller/group/groupManage");
 
 // Admin-only helper
 const adminOnly = (req, res, next) => {
@@ -31,5 +32,10 @@ router.post("/", adminOnly, createGroup);
 router.patch("/:id", updateGroup);
 router.delete("/:id", adminOnly, deleteGroup);
 router.post("/:id/members", adminOnly, addMembers);
+router.patch("/:id/announcement", adminOnly, toggleAnnouncement);
+router.patch("/:id/members/:userId/role", adminOnly, changeRole);
+router.delete("/:id/members/:userId", adminOnly, kickMember);
+router.post("/:id/members/:userId/ban", adminOnly, banMember);
+router.post("/:id/members/:userId/mute", adminOnly, muteMember);
 
 module.exports = router;

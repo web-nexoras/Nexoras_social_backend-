@@ -142,6 +142,24 @@ const initChatSocket = (server) => {
       }
     });
 
+    // ---- WebRTC signaling (relay to target user) ----
+    socket.on("call:offer", ({ to, offer, callType }) => {
+      if (!to || !offer) return;
+      io.to(`user:${to}`).emit("call:offer", { from: userId, offer, callType });
+    });
+    socket.on("call:answer", ({ to, answer }) => {
+      if (!to || !answer) return;
+      io.to(`user:${to}`).emit("call:answer", { from: userId, answer });
+    });
+    socket.on("call:ice", ({ to, candidate }) => {
+      if (!to || !candidate) return;
+      io.to(`user:${to}`).emit("call:ice", { from: userId, candidate });
+    });
+    socket.on("call:end", ({ to }) => {
+      if (!to) return;
+      io.to(`user:${to}`).emit("call:end", { from: userId });
+    });
+
     socket.on("disconnect", async () => {
       const set = userSockets.get(userId);
       if (set) {

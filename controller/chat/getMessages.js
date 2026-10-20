@@ -29,6 +29,12 @@ const getMessages = async (req, res) => {
       .skip(skip)
       .limit(limit);
 
+    // Mark delivered for this user
+    await Message.updateMany(
+      { _id: { $in: messages.map((m) => m._id) }, sender: { $ne: userId } },
+      { $addToSet: { deliveredTo: userId } },
+    );
+
     const total = await Message.countDocuments({ conversation: conversationId });
 
     return res.status(200).json({
