@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Message = require("../../models/Message");
+const { getIO } = require("../../sockets/chatSocket");
 
 const reactMessage = async (req, res) => {
   try {
@@ -20,6 +21,18 @@ const reactMessage = async (req, res) => {
       message.reactions.push({ user: req.user._id, type: type || "like" });
     }
     await message.save();
+
+    // Live-sync the reaction to everyone in the conversation
+    const conversationId = message.conversation.toString();
+    const io = getIO();
+    if (io) {
+      io.to(`conversation:${conversationId}`).emit("message:reacted", {
+        conversationId,
+        messageId: message._id,
+        reactions: message.reactions,
+      });
+    }
+
     return res.status(200).json({ success: true, reactions: message.reactions });
   } catch (error) {
     console.error("React message error:", error);

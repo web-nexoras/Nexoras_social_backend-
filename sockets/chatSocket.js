@@ -9,6 +9,11 @@ const { getJwtSecret } = require("../helpers/authUtils");
 const userSockets = new Map();
 let ioInstance = null;
 
+// Live call registry: callerId -> { to, conversationId, callType, startedAt, answered }.
+// ONE entry per call — deleted on the first call:end, so a declined+timeout race
+// can never write two chat logs for the same call.
+const activeCalls = new Map();
+
 const getIO = () => ioInstance;
 
 const { isOriginAllowed } = require("../helpers/corsConfig");
@@ -143,42 +148,85 @@ const initChatSocket = (server) => {
     });
 
     // ---- WebRTC signaling (relay to target user) ----
-    socket.on("call:offer", ({ to, offer, callType }) => {
+    socket.on("call:offer", ({ to, offer, callType, conversationId }) => {
       if (!to || !offer) return;
       console.log(`[call] offer ${userId} -> ${to}`);
+      // Register the call so exactly ONE chat log can be written when it ends.
+      activeCalls.set(userId, {
+        to: String(to),
+        conversationId: conversationId || null,
+        callType: callType === "video" ? "video" : "audio",
+        startedAt: Date.now(),
+        answered: false,
+        answeredAt: null,
+      });
       io.to(`user:${to}`).emit("call:offer", { from: userId, offer, callType });
     });
     socket.on("call:answer", ({ to, answer }) => {
       if (!to || !answer) return;
+      const call = activeCalls.get(String(to));
+      if (call && call.to === String(userId)) {
+        call.answered = true;
+        call.answeredAt = Date.now();
+      }
       io.to(`user:${to}`).emit("call:answer", { from: userId, answer });
     });
     socket.on("call:ice", ({ to, candidate }) => {
       if (!to || !candidate) return;
       io.to(`user:${to}`).emit("call:ice", { from: userId, candidate });
     });
-    socket.on("call:end", ({ to, reason }) => {
+    socket.on("call:end", async ({ to, reason }) => {
       if (!to) return;
       io.to(`user:${to}`).emit("call:end", { from: userId, reason: reason || null });
-    });
 
-    // Call log — the caller records the finished call as a system message
-    // inside their direct conversation ("Missed video call", "Voice call · 02:15").
-    socket.on("call:log", async ({ conversationId, callType, status, durationSec, startedAt }) => {
+      // ---- Single call log (server-side, once per call) ----
+      // Whichever side reports the end first claims the registry entry and
+      // writes the log; the other side's call:end is a no-op. This kills the
+      // old "Missed + Declined" duplicate-bubble bug.
+      let callerId = null;
+      let call = null;
+      if (activeCalls.get(String(userId))?.to === String(to)) {
+        callerId = String(userId); // the caller is hanging up / timing out
+        call = activeCalls.get(callerId);
+      } else if (activeCalls.get(String(to))?.to === String(userId)) {
+        callerId = String(to); // the callee is declining / ending
+        call = activeCalls.get(callerId);
+      }
+      if (!call) return;
+      activeCalls.delete(callerId);
+
       try {
+        const status = call.answered
+          ? "completed"
+          : reason === "declined"
+            ? "declined"
+            : "missed";
+        const durationSec = call.answered
+          ? Math.max(0, Math.round((Date.now() - (call.answeredAt || call.startedAt)) / 1000))
+          : 0;
+
+        let conversationId = call.conversationId;
+        if (!conversationId) {
+          const otherId = callerId === String(userId) ? String(to) : String(userId);
+          const conv = await Conversation.findOne({
+            type: "direct",
+            participants: { $all: [callerId, otherId] },
+          });
+          conversationId = conv?._id?.toString();
+        }
         if (!conversationId) return;
         const conversation = await Conversation.findById(conversationId);
         if (!conversation) return;
-        const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId);
-        if (!isParticipant) return;
+
         const message = await Message.create({
           conversation: conversationId,
-          sender: userId,
+          sender: callerId,
           text: "",
           callMeta: {
-            callType: callType === "video" ? "video" : "audio",
-            status: ["completed", "missed", "declined", "cancelled"].includes(status) ? status : "completed",
-            durationSec: Math.max(0, Number(durationSec) || 0),
-            startedAt: startedAt ? new Date(startedAt) : new Date(),
+            callType: call.callType,
+            status,
+            durationSec,
+            startedAt: new Date(call.startedAt),
           },
         });
         conversation.lastMessageAt = new Date();
@@ -187,14 +235,21 @@ const initChatSocket = (server) => {
         io.to(`conversation:${conversationId}`).emit("message:new", populated);
         conversation.participants.forEach((p) => {
           const pid = p.toString();
-          if (pid !== userId) io.to(`user:${pid}`).emit("message:new", populated);
+          if (pid !== callerId) io.to(`user:${pid}`).emit("message:new", populated);
         });
       } catch (error) {
-        console.error("call:log error:", error.message);
+        console.error("call log error:", error.message);
       }
     });
 
     socket.on("disconnect", async () => {
+      // Drop any live call this user was part of — no log for abruptly
+      // closed sockets (prevents ghost "missed" logs on refresh).
+      activeCalls.delete(userId);
+      for (const [cid, c] of activeCalls) {
+        if (c.to === userId) activeCalls.delete(cid);
+      }
+
       const set = userSockets.get(userId);
       if (set) {
         set.delete(socket.id);

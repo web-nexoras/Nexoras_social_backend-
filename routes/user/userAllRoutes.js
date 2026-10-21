@@ -12,6 +12,7 @@ const { approveUser } = require("../../controller/user/approveUser");
 const { rejectUser } = require("../../controller/user/rejectUser");
 const { toggleActive } = require("../../controller/user/toggleActive");
 const { deleteUser } = require("../../controller/user/deleteUser");
+const { createUser } = require("../../controller/user/createUser");
 
 router.use(authMiddleware, checkActive);
 
@@ -27,6 +28,8 @@ router.get("/:id", getUserById);
 
 // Admin-only routes
 router.get("/", adminOnly, getAllUsers);
+// Admin: add a user directly (bypasses OTP + approval — instant account)
+router.post("/", adminOnly, createUser);
 router.patch("/:id/approve", adminOnly, approveUser);
 router.patch("/:id/reject", adminOnly, rejectUser);
 router.patch("/:id/toggle-active", adminOnly, toggleActive);
