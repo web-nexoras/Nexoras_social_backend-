@@ -13,6 +13,7 @@ const { rejectUser } = require("../../controller/user/rejectUser");
 const { toggleActive } = require("../../controller/user/toggleActive");
 const { deleteUser } = require("../../controller/user/deleteUser");
 const { createUser } = require("../../controller/user/createUser");
+const { updateUser } = require("../../controller/user/updateUser");
 
 router.use(authMiddleware, checkActive);
 
@@ -33,6 +34,8 @@ router.post("/", adminOnly, createUser);
 router.patch("/:id/approve", adminOnly, approveUser);
 router.patch("/:id/reject", adminOnly, rejectUser);
 router.patch("/:id/toggle-active", adminOnly, toggleActive);
+// Admin: edit any user's details (name, email, role, approval, active)
+router.patch("/:id", adminOnly, updateUser);
 router.delete("/:id", adminOnly, deleteUser);
 
 module.exports = router;
