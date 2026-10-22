@@ -28,9 +28,24 @@ const getConversations = async (req, res) => {
     ]);
     const lastByConv = new Map(lastMessages.map((m) => [String(m.conversation), m]));
 
+    // Unread = messages from other people that this user has not read yet.
+    // One aggregation for the whole list (no N+1).
+    const unreadAgg = await Message.aggregate([
+      {
+        $match: {
+          conversation: { $in: conversations.map((c) => c._id) },
+          sender: { $ne: userId },
+          readBy: { $ne: userId },
+        },
+      },
+      { $group: { _id: "$conversation", count: { $sum: 1 } } },
+    ]);
+    const unreadByConv = new Map(unreadAgg.map((u) => [String(u._id), u.count]));
+
     const result = conversations.map((conv) => ({
       ...conv,
       lastMessage: lastByConv.get(String(conv._id)) || null,
+      unreadCount: unreadByConv.get(String(conv._id)) || 0,
     }));
 
     return res.status(200).json({ success: true, count: result.length, conversations: result });

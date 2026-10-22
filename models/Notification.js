@@ -21,6 +21,7 @@ const notificationSchema = new mongoose.Schema(
         "like",
         "comment",
         "reply",
+        "new_post",
         "message",
         "group_invite",
         "story_like",

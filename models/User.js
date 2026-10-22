@@ -28,6 +28,16 @@ const userSchema = new mongoose.Schema(
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
     refreshTokenHash: { type: String, select: false },
+    // Linked social identities (e.g. google-oauth2 / github). One account can
+    // have more than one provider; identity is matched by verified email.
+    oauthProviders: [
+      {
+        _id: false,
+        provider: { type: String, trim: true },
+        providerId: { type: String, trim: true },
+        linkedAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true },
 );

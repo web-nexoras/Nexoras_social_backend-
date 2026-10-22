@@ -2,7 +2,6 @@ const mongoose = require("mongoose");
 const Conversation = require("../../models/Conversation");
 const Message = require("../../models/Message");
 const { getIO } = require("../../sockets/chatSocket");
-const { createNotification } = require("../../helpers/notification");
 
 const sendMessage = async (req, res) => {
   try {
@@ -63,19 +62,9 @@ const sendMessage = async (req, res) => {
 
     const populated = await message.populate("sender", "fullname avatar");
 
-    for (const p of conversation.participants) {
-      const pid = p.toString();
-      if (pid !== userId.toString()) {
-        await createNotification({
-          recipient: pid,
-          sender: userId,
-          type: "message",
-          title: "New message",
-          body: `${req.user.fullname}: ${String(text || "").slice(0, 80)}`,
-          data: { conversationId: conversation._id },
-        });
-      }
-    }
+    // NOTE: Chat messages deliberately do NOT create entries on the main
+    // Notifications page. Unread messages are surfaced in the conversation
+    // list (highlight + badge) and via the in-app message toast instead.
 
     const io = getIO();
     if (io) {
