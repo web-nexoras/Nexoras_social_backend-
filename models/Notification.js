@@ -2,8 +2,17 @@ const mongoose = require("mongoose");
 
 const notificationSchema = new mongoose.Schema(
   {
-    recipient: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
-    sender: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    recipient: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    sender: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     type: {
       type: String,
       enum: [
@@ -24,7 +33,10 @@ const notificationSchema = new mongoose.Schema(
     data: {
       postId: { type: mongoose.Schema.Types.ObjectId, ref: "Post" },
       commentId: { type: mongoose.Schema.Types.ObjectId, ref: "Comment" },
-      conversationId: { type: mongoose.Schema.Types.ObjectId, ref: "Conversation" },
+      conversationId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Conversation",
+      },
       groupId: { type: mongoose.Schema.Types.ObjectId, ref: "Group" },
       requestId: { type: mongoose.Schema.Types.ObjectId, ref: "FriendRequest" },
       userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
