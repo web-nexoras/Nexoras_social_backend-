@@ -20,7 +20,7 @@ const getJwtRefreshSecret = () => {
 
 //-------Access Token Generate
 const generateAccessToken = (user) => {
-  let ttl = String(process.env.ACCESS_TOKEN_TTL || "15m").trim().replace(/^["']|["']$/g, "");
+  let ttl = String(process.env.ACCESS_TOKEN_TTL || "30m").trim().replace(/^["']|["']$/g, "");
   if (/^\d+$/.test(ttl)) ttl = `${ttl}m`;
   return jwt.sign(
     {
@@ -29,7 +29,7 @@ const generateAccessToken = (user) => {
       role: user.role,
     },
     getJwtSecret(),
-    { expiresIn: ttl || "15m" },
+    { expiresIn: ttl || "30m" },
   );
 };
 
