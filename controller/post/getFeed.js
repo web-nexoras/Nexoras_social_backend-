@@ -35,7 +35,23 @@ const getFeed = async (req, res) => {
       .limit(limit + 1);
 
     const hasMore = posts.length > limit;
-    const items = hasMore ? posts.slice(0, limit) : posts;
+    let items = hasMore ? posts.slice(0, limit) : posts;
+    let moreAvailable = hasMore;
+
+    // A brand-new or quiet account would otherwise stare at an empty feed.
+    // Fall back to the admins' public posts ("Nexora team" content).
+    if (!items.length && !req.query.cursor) {
+      const candidates = await Post.find({ visibility: "public" })
+        .populate("author", "fullname avatar role")
+        .populate({ path: "sharedPost", populate: { path: "author", select: "fullname avatar role" } })
+        .sort({ createdAt: -1 })
+        .limit(limit * 4);
+      const adminPosts = candidates.filter((p) => p.author?.role === "admin").slice(0, limit);
+      if (adminPosts.length) {
+        items = adminPosts;
+        moreAvailable = false;
+      }
+    }
 
     // Attach reaction summary for each post
     const Reaction = require("../../models/Reaction");
@@ -64,9 +80,9 @@ const getFeed = async (req, res) => {
       return obj;
     });
 
-    const nextCursor = hasMore ? items[items.length - 1].createdAt.toISOString() : null;
+    const nextCursor = moreAvailable ? items[items.length - 1].createdAt.toISOString() : null;
 
-    return res.status(200).json({ success: true, posts: enriched, nextCursor, hasMore });
+    return res.status(200).json({ success: true, posts: enriched, nextCursor, hasMore: moreAvailable });
   } catch (error) {
     console.error("Get feed error:", error);
     return res.status(500).json({ success: false, message: "Server error" });
