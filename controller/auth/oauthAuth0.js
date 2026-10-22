@@ -11,10 +11,23 @@ const { getCookieOptions } = require("../../helpers/cookieOptions");
 // "https://undefined/..." URL into the module forever, even after a config fix.
 let jwks = null;
 
+// The Auth0 dashboard and hosting panels often store the domain with a
+// protocol, a trailing slash, or an invisible trailing newline/space pasted
+// by accident. Normalize it once here so every URL/issuer built from it is
+// always a bare, trimmed hostname — a stray "\n" used to make the issuer
+// check fail with `jwt issuer invalid`.
+const getAuth0Domain = () =>
+  String(process.env.AUTH0_DOMAIN || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+
+const getAuth0ClientId = () => String(process.env.AUTH0_CLIENT_ID || "").trim();
+
 const getJwks = () => {
   if (!jwks) {
     jwks = jwksClient({
-      jwksUri: `https://${process.env.AUTH0_DOMAIN}/.well-known/jwks.json`,
+      jwksUri: `https://${getAuth0Domain()}/.well-known/jwks.json`,
       cache: true,
       rateLimit: true,
     });
@@ -22,8 +35,7 @@ const getJwks = () => {
   return jwks;
 };
 
-const isOAuthConfigured = () =>
-  Boolean(String(process.env.AUTH0_DOMAIN || "").trim() && String(process.env.AUTH0_CLIENT_ID || "").trim());
+const isOAuthConfigured = () => Boolean(getAuth0Domain() && getAuth0ClientId());
 
 const getKey = (header, callback) => {
   getJwks().getSigningKey(header.kid, (err, key) => {
@@ -39,8 +51,11 @@ const verifyAuth0Token = (token) =>
       getKey,
       {
         // The Auth0 SPA sends an ID token, whose audience is the SPA client ID.
-        audience: process.env.AUTH0_CLIENT_ID,
-        issuer: `https://${process.env.AUTH0_DOMAIN}/`,
+        audience: getAuth0ClientId(),
+        // Issuer must be the bare https host with exactly ONE trailing slash,
+        // e.g. "https://web-nexoras.us.auth0.com/". Both parts are trimmed so a
+        // stray whitespace/newline in the env var can never break this again.
+        issuer: `https://${getAuth0Domain()}/`,
         algorithms: ["RS256"],
       },
       (err, decoded) => (err ? reject(err) : resolve(decoded)),
@@ -179,6 +194,22 @@ const oauthAuth0 = async (req, res) => {
       });
   } catch (error) {
     console.error("Auth0 OAuth error:", error.name, error.message);
+
+    // Decode (WITHOUT verifying) so the log shows exactly why verification
+    // failed — the real issuer/audience versus what the server expects. This
+    // turns an opaque "issuer invalid" into an obvious mismatch.
+    try {
+      const claims = jwt.decode(idToken, { complete: true })?.payload || {};
+      console.error("Auth0 token claims:", {
+        iss: claims.iss,
+        aud: claims.aud,
+        azp: claims.azp,
+        expectedIssuer: `https://${getAuth0Domain()}/`,
+        expectedAudience: getAuth0ClientId(),
+      });
+    } catch {
+      /* payload not decodable — nothing to log */
+    }
 
     if (error.name === "TokenExpiredError") {
       return res.status(401).json({
