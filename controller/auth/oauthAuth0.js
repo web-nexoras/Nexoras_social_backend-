@@ -109,9 +109,9 @@ const oauthAuth0 = async (req, res) => {
 
     if (!user) {
       try {
-        // New social account. The provider has proven ownership of the email,
-        // so the account is created verified and ready to use (no OTP / admin
-        // queue).
+        // New social account: created verified (the provider proved the email,
+        // so no OTP step) but NOT approved — an administrator still has to
+        // approve it before the user can sign in, exactly like email sign-up.
         user = await User.create({
           fullname,
           email,
@@ -120,8 +120,8 @@ const oauthAuth0 = async (req, res) => {
           avatar,
           role: "user",
           isVerified: true,
-          isApproved: true,
-          status: "approved",
+          isApproved: false,
+          status: "pending",
           oauthProviders: [{ provider, providerId }],
         });
       } catch (createError) {
@@ -130,6 +130,19 @@ const oauthAuth0 = async (req, res) => {
         if (createError?.code !== 11000) throw createError;
         user = await User.findOne({ email });
         if (!user) throw createError;
+      }
+
+      // Brand-new accounts wait in the admin approval queue. Return the pending
+      // signal the frontend already understands instead of issuing a session.
+      if (user.role !== "admin" && !user.isApproved) {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_PENDING",
+          pending: true,
+          status: "pending",
+          message:
+            "Your account is awaiting admin approval. You can sign in once an administrator approves it.",
+        });
       }
     }
 
@@ -155,11 +168,18 @@ const oauthAuth0 = async (req, res) => {
         return res.status(403).json({ success: false, message: "Your account was rejected by the admin." });
       }
 
-      // A verified social email proves account ownership. Treat social sign-in
-      // as the approval signal instead of leaving the account stuck pending.
+      // Social sign-in NEVER self-approves an account. A pending user stays
+      // pending until an administrator approves it (same rule as email
+      // sign-up), and only approved users get a session.
       if (approvalStatus !== "approved" || !user.isApproved) {
-        user.isApproved = true;
-        user.status = "approved";
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_PENDING",
+          pending: true,
+          status: "pending",
+          message:
+            "Your account is awaiting admin approval. You can sign in once an administrator approves it.",
+        });
       }
     }
 
