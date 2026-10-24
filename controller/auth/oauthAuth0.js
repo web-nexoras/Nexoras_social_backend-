@@ -6,16 +6,8 @@ const { generateAccessToken, generateRefreshToken, hashToken } = require("../../
 const { safeSet } = require("../../helpers/redis");
 const { getCookieOptions } = require("../../helpers/cookieOptions");
 
-// One JWKS client per process. It must be created lazily: if the environment
-// variables are missing at boot, creating it eagerly would bake an invalid
-// "https://undefined/..." URL into the module forever, even after a config fix.
 let jwks = null;
 
-// The Auth0 dashboard and hosting panels often store the domain with a
-// protocol, a trailing slash, or an invisible trailing newline/space pasted
-// by accident. Normalize it once here so every URL/issuer built from it is
-// always a bare, trimmed hostname — a stray "\n" used to make the issuer
-// check fail with `jwt issuer invalid`.
 const getAuth0Domain = () =>
   String(process.env.AUTH0_DOMAIN || "")
     .trim()
