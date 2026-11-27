@@ -1,4 +1,6 @@
 const Group = require("../../models/Group");
+const { safeDel } = require("../../helpers/redis");
+const { GROUPS_CACHE_KEY } = require("./getAllGroups");
 
 const updateGroup = async (req, res) => {
   try {
@@ -35,6 +37,8 @@ const updateGroup = async (req, res) => {
         await Conversation.findByIdAndUpdate(group.conversation, convUpdate);
       }
     }
+
+    await safeDel(GROUPS_CACHE_KEY);
 
     return res.status(200).json({ success: true, message: "Group updated", group });
   } catch (error) {

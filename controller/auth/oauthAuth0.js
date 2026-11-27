@@ -101,9 +101,8 @@ const oauthAuth0 = async (req, res) => {
 
     if (!user) {
       try {
-        // New social account: created verified (the provider proved the email,
-        // so no OTP step) but NOT approved — an administrator still has to
-        // approve it before the user can sign in, exactly like email sign-up.
+        // New social account: Google/GitHub verified the email, so the account
+        // is immediately verified and active with no OTP or admin approval.
         user = await User.create({
           fullname,
           email,
@@ -112,8 +111,8 @@ const oauthAuth0 = async (req, res) => {
           avatar,
           role: "user",
           isVerified: true,
-          isApproved: false,
-          status: "pending",
+          status: "active",
+          isActive: true,
           oauthProviders: [{ provider, providerId }],
         });
       } catch (createError) {
@@ -123,56 +122,25 @@ const oauthAuth0 = async (req, res) => {
         user = await User.findOne({ email });
         if (!user) throw createError;
       }
-
-      // Brand-new accounts wait in the admin approval queue. Return the pending
-      // signal the frontend already understands instead of issuing a session.
-      if (user.role !== "admin" && !user.isApproved) {
-        return res.status(403).json({
-          success: false,
-          code: "ACCOUNT_PENDING",
-          pending: true,
-          status: "pending",
-          message:
-            "Your account is awaiting admin approval. You can sign in once an administrator approves it.",
-        });
-      }
     }
 
     // Existing account (password or social): link this provider identity
     // instead of creating a duplicate user, then apply account-state checks.
-    // This block is harmless for a just-created user.
     user.oauthProviders = user.oauthProviders || [];
     const linked = user.oauthProviders.some(
       (entry) => entry.provider === provider && entry.providerId === providerId,
     );
     if (!linked) user.oauthProviders.push({ provider, providerId });
 
-    if (decoded.email_verified === true) user.isVerified = true;
+    // Verified OAuth login marks the account verified & active.
+    if (decoded.email_verified !== false) {
+      user.isVerified = true;
+      user.status = "active";
+    }
 
     const isAdmin = user.role === "admin";
-    if (!isAdmin) {
-      if (user.isActive === false) {
-        return res.status(403).json({ success: false, message: "Your account is inactive. Contact an administrator." });
-      }
-
-      const approvalStatus = user.status || (user.isApproved ? "approved" : "pending");
-      if (approvalStatus === "rejected") {
-        return res.status(403).json({ success: false, message: "Your account was rejected by the admin." });
-      }
-
-      // Social sign-in NEVER self-approves an account. A pending user stays
-      // pending until an administrator approves it (same rule as email
-      // sign-up), and only approved users get a session.
-      if (approvalStatus !== "approved" || !user.isApproved) {
-        return res.status(403).json({
-          success: false,
-          code: "ACCOUNT_PENDING",
-          pending: true,
-          status: "pending",
-          message:
-            "Your account is awaiting admin approval. You can sign in once an administrator approves it.",
-        });
-      }
+    if (!isAdmin && user.isActive === false) {
+      return res.status(403).json({ success: false, message: "Your account is inactive. Contact an administrator." });
     }
 
     // Keep the provider's latest display name/photo without overwriting a
@@ -188,7 +156,7 @@ const oauthAuth0 = async (req, res) => {
     const cachedUser = {
       _id: user._id, fullname: user.fullname, email: user.email, role: user.role,
       avatar: user.avatar, address: user.address, isVerified: user.isVerified,
-      isApproved: user.isApproved, isActive: user.isActive,
+      status: user.status, isActive: user.isActive,
     };
     await safeSet(`authuser:${user._id}`, JSON.stringify(cachedUser), { EX: 60 });
 
@@ -202,7 +170,17 @@ const oauthAuth0 = async (req, res) => {
         message: "Login successful",
         accessToken,
         refreshToken,
-        user: { _id: user._id, fullname: user.fullname, email: user.email, role: user.role, avatar: user.avatar, address: user.address, isVerified: user.isVerified, isApproved: user.isApproved, isActive: user.isActive },
+        user: {
+          _id: user._id,
+          fullname: user.fullname,
+          email: user.email,
+          role: user.role,
+          avatar: user.avatar,
+          address: user.address,
+          isVerified: user.isVerified,
+          status: user.status,
+          isActive: user.isActive,
+        },
       });
   } catch (error) {
     console.error("Auth0 OAuth error:", error.name, error.message);

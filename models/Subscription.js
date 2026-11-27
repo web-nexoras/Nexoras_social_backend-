@@ -33,5 +33,6 @@ const subscriptionSchema = new mongoose.Schema(
 );
 
 subscriptionSchema.index({ user: 1, group: 1, status: 1 });
+subscriptionSchema.index({ status: 1, expiresAt: 1 });
 
 module.exports = mongoose.model("Subscription", subscriptionSchema);

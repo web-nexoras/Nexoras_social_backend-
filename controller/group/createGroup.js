@@ -1,6 +1,8 @@
 const Group = require("../../models/Group");
 const GroupMembership = require("../../models/GroupMembership");
 const Conversation = require("../../models/Conversation");
+const { safeDel } = require("../../helpers/redis");
+const { GROUPS_CACHE_KEY } = require("./getAllGroups");
 
 const createGroup = async (req, res) => {
   try {
@@ -42,6 +44,8 @@ const createGroup = async (req, res) => {
       user: req.user._id,
       role: "admin",
     });
+
+    await safeDel(GROUPS_CACHE_KEY);
 
     return res.status(201).json({ success: true, message: "Group created", group });
   } catch (error) {

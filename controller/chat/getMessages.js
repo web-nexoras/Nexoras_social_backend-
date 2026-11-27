@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Conversation = require("../../models/Conversation");
 const Message = require("../../models/Message");
+const { checkConversationGroupAccess } = require("../../helpers/groupAccess");
 
 const getMessages = async (req, res) => {
   try {
@@ -17,6 +18,16 @@ const getMessages = async (req, res) => {
     // Participants (private) — admin may view for moderation only
     if (!isParticipant && req.user.role !== "admin") {
       return res.status(403).json({ success: false, message: "Not allowed" });
+    }
+
+    // Enforce active subscription for premium groups
+    const access = await checkConversationGroupAccess(userId, req.user.role, conversationId);
+    if (!access.allowed) {
+      return res.status(access.status || 403).json({
+        success: false,
+        code: access.code || "PREMIUM_REQUIRED",
+        message: access.message,
+      });
     }
 
     const page = Math.max(parseInt(req.query.page) || 1, 1);

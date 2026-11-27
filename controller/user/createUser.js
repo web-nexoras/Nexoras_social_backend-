@@ -23,8 +23,8 @@ const createUser = async (req, res) => {
       password,
       role,
       isVerified: true,
-      isApproved: true,
-      status: "approved",
+      status: "active",
+      isActive: true,
     });
 
     return res.status(201).json({
@@ -35,7 +35,8 @@ const createUser = async (req, res) => {
         fullname: user.fullname,
         email: user.email,
         role: user.role,
-        isApproved: user.isApproved,
+        isVerified: user.isVerified,
+        status: user.status,
         isActive: user.isActive,
       },
     });

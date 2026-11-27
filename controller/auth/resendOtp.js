@@ -1,7 +1,7 @@
 const userSchema = require("../../models/User");
 const { mailSender } = require("../../helpers/email/mailservice");
-const { generateOTP, isValidEmail } = require("../../helpers/authUtils");
-const { setOtp } = require("../../helpers/otpStore");
+const { generateOTP, hashToken, isValidEmail } = require("../../helpers/authUtils");
+const { setOtp, OTP_TTL_SECONDS, OTP_RESEND_COOLDOWN_SECONDS } = require("../../helpers/otpStore");
 
 // ---------------- Resend OTP Controller
 const resendOtp = async (req, res) => {
@@ -13,23 +13,43 @@ const resendOtp = async (req, res) => {
     if (!isValidEmail(email)) return res.status(400).json({ success: false, message: "Invalid email" });
 
     // -------- Find unverified user
-    const user = await userSchema.findOne({ email, isVerified: false }).select("+otp +otpExpires");
-    if (!user) return res.status(400).json({ success: false, message: "Invalid request" });
+    const user = await userSchema
+      .findOne({ email, isVerified: false })
+      .select("+otp +otpExpires +otpAttempts +otpLastSentAt");
+    if (!user) return res.status(400).json({ success: false, message: "Invalid request or account already verified" });
 
-    // -------- Generate OTP and expiration
+    // -------- Enforce resend cooldown
+    if (user.otpLastSentAt) {
+      const elapsedSec = Math.floor((Date.now() - new Date(user.otpLastSentAt).getTime()) / 1000);
+      if (elapsedSec < OTP_RESEND_COOLDOWN_SECONDS) {
+        const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
+        return res.status(429).json({
+          success: false,
+          code: "OTP_COOLDOWN",
+          retryAfterSeconds,
+          message: `Please wait ${retryAfterSeconds}s before requesting another OTP.`,
+        });
+      }
+    }
+
+    // -------- Generate OTP, hash it, and reset attempts
     const otp = generateOTP();
-    user.otp = otp;
-    user.otpExpires = Date.now() + 5 * 60 * 1000;
+    const hashedOtp = hashToken(otp);
+    user.otp = hashedOtp;
+    user.otpExpires = new Date(Date.now() + OTP_TTL_SECONDS * 1000);
+    user.otpAttempts = 0;
+    user.otpLastSentAt = new Date();
     await user.save({ validateBeforeSave: false });
 
-    // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)
-    await setOtp(email, otp);
+    // -------- Mirror hashed OTP to Redis for auto-expiry (if enabled)
+    await setOtp(email, hashedOtp);
 
     // -------- Send OTP
     await mailSender({ email: user.email, subject: "OTP Verification", otp });
     return res.status(200).json({
       success: true,
       message: "OTP sent successfully",
+      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
       // Dev-only: expose the OTP so verification works even when the address can't receive mail
       ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
     });

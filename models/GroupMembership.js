@@ -24,5 +24,6 @@ const groupMembershipSchema = new mongoose.Schema(
 );
 
 groupMembershipSchema.index({ group: 1, user: 1 }, { unique: true });
+groupMembershipSchema.index({ user: 1, group: 1 });
 
 module.exports = mongoose.model("GroupMembership", groupMembershipSchema);

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Conversation = require("../../models/Conversation");
 const Message = require("../../models/Message");
+const { checkConversationGroupAccess } = require("../../helpers/groupAccess");
 
 const markConversationRead = async (req, res) => {
   try {
@@ -10,6 +11,15 @@ const markConversationRead = async (req, res) => {
     if (!conversation) return res.status(404).json({ success: false, message: "Conversation not found" });
     const isParticipant = conversation.participants.map((p) => p.toString()).includes(req.user._id.toString());
     if (!isParticipant && req.user.role !== "admin") return res.status(403).json({ success: false, message: "Not allowed" });
+
+    const access = await checkConversationGroupAccess(req.user._id, req.user.role, conversationId);
+    if (!access.allowed) {
+      return res.status(access.status || 403).json({
+        success: false,
+        code: access.code || "PREMIUM_REQUIRED",
+        message: access.message,
+      });
+    }
 
     await Message.updateMany(
       { conversation: conversationId, sender: { $ne: req.user._id } },

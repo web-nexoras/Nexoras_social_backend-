@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Message = require("../../models/Message");
 const { getIO } = require("../../sockets/chatSocket");
+const { checkConversationGroupAccess } = require("../../helpers/groupAccess");
 
 const reactMessage = async (req, res) => {
   try {
@@ -9,6 +10,15 @@ const reactMessage = async (req, res) => {
     if (!mongoose.isValidObjectId(messageId)) return res.status(400).json({ success: false, message: "Invalid message ID" });
     const message = await Message.findById(messageId);
     if (!message) return res.status(404).json({ success: false, message: "Message not found" });
+
+    const access = await checkConversationGroupAccess(req.user._id, req.user.role, message.conversation);
+    if (!access.allowed) {
+      return res.status(access.status || 403).json({
+        success: false,
+        code: access.code || "PREMIUM_REQUIRED",
+        message: access.message,
+      });
+    }
 
     const idx = message.reactions.findIndex((r) => r.user.toString() === req.user._id.toString());
     if (idx > -1) {

@@ -10,10 +10,10 @@ const getAllUsers = async (req, res) => {
     if (req.query.role) filter.role = req.query.role;
     if (req.query.status === "active") filter.isActive = true;
     if (req.query.status === "inactive") filter.isActive = false;
-    if (req.query.approved === "true") filter.isApproved = true;
-    if (req.query.approved === "false") filter.isApproved = false;
-    if (req.query.approval && ["pending", "approved", "rejected"].includes(req.query.approval)) {
-      filter.status = req.query.approval;
+    if (req.query.verified === "true") filter.isVerified = true;
+    if (req.query.verified === "false") filter.isVerified = false;
+    if (req.query.accountStatus && ["unverified", "active"].includes(req.query.accountStatus)) {
+      filter.status = req.query.accountStatus;
     }
     if (req.query.search) {
       const q = String(req.query.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -3,8 +3,9 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
-const { safeSAdd, safeSRem } = require("../helpers/redis");
+const { safeSAdd, safeSRem, safeGet } = require("../helpers/redis");
 const { getJwtSecret } = require("../helpers/authUtils");
+const { checkConversationGroupAccess } = require("../helpers/groupAccess");
 
 const userSockets = new Map();
 let ioInstance = null;
@@ -15,6 +16,25 @@ let ioInstance = null;
 const activeCalls = new Map();
 
 const getIO = () => ioInstance;
+
+// Immediately log out and disconnect all active sockets for a deleted user.
+const disconnectUserSockets = async (userId) => {
+  const uid = String(userId);
+  if (!ioInstance) return;
+  ioInstance.to(`user:${uid}`).emit("account:deleted", {
+    message: "Your account has been deleted by an administrator.",
+  });
+  const sids = userSockets.get(uid);
+  if (sids) {
+    for (const sid of Array.from(sids)) {
+      const sock = ioInstance.sockets.sockets.get(sid);
+      if (sock) sock.disconnect(true);
+    }
+    userSockets.delete(uid);
+  }
+  await safeSRem("online:users", uid);
+  ioInstance.emit("user:offline", { userId: uid, lastSeen: new Date() });
+};
 
 const { isOriginAllowed } = require("../helpers/corsConfig");
 
@@ -50,6 +70,9 @@ const initChatSocket = (server) => {
       if (!token) return next(new Error("Authentication required"));
 
       const payload = jwt.verify(token, getJwtSecret());
+      if (await safeGet(`deleteduser:${payload.sub}`)) {
+        return next(new Error("Account deleted"));
+      }
       const user = await User.findById(payload.sub).select("fullname email avatar role isActive isVerified");
       if (!user || !user.isActive) return next(new Error("User not allowed"));
 
@@ -82,6 +105,12 @@ const initChatSocket = (server) => {
         if (!conversation) return;
         const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId);
         if (!isParticipant && socket.user.role !== "admin") return;
+
+        const access = await checkConversationGroupAccess(userId, socket.user.role, conversationId);
+        if (!access.allowed) {
+          socket.emit("group:locked", { conversationId, code: access.code, message: access.message });
+          return;
+        }
         socket.join(`conversation:${conversationId}`);
       } catch (error) {
         console.error("chat:join error:", error.message);
@@ -97,6 +126,21 @@ const initChatSocket = (server) => {
         if (!conversation) return;
         const isParticipant = conversation.participants.map((p) => p.toString()).includes(userId);
         if (!isParticipant && socket.user.role !== "admin") return;
+
+        const access = await checkConversationGroupAccess(userId, socket.user.role, conversationId);
+        if (!access.allowed) {
+          socket.emit("group:locked", { conversationId, code: access.code, message: access.message });
+          return;
+        }
+        if (access.group && access.group.announcementOnly && conversation.type === "group") {
+          const mem = access.membership;
+          if (socket.user.role !== "admin" && (!mem || !["owner", "moderator", "admin"].includes(mem.role))) {
+            return;
+          }
+        }
+        if (access.membership?.mutedUntil && new Date(access.membership.mutedUntil) > new Date()) {
+          return;
+        }
 
         const message = await Message.create({
           conversation: conversationId,
@@ -266,4 +310,4 @@ const initChatSocket = (server) => {
   return io;
 };
 
-module.exports = { initChatSocket, getIO };
+module.exports = { initChatSocket, getIO, disconnectUserSockets };

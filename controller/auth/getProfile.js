@@ -23,7 +23,8 @@ const getProfile = async (req, res) => {
       avatar: req.user.avatar,
       address: req.user.address,
       isVerified: req.user.isVerified,
-      isApproved: req.user.isApproved,
+      status: req.user.status || (req.user.isVerified ? "active" : "unverified"),
+      isActive: req.user.isActive,
     };
 
     await safeSet(cacheKey, JSON.stringify(profile), { EX: 300 });

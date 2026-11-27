@@ -1,7 +1,7 @@
 const userSchema = require("../../models/User");
 const { mailSender } = require("../../helpers/email/mailservice");
-const { generateOTP, isValidEmail } = require("../../helpers/authUtils");
-const { setOtp } = require("../../helpers/otpStore");
+const { generateOTP, hashToken, isValidEmail } = require("../../helpers/authUtils");
+const { setOtp, OTP_TTL_SECONDS } = require("../../helpers/otpStore");
 
 // ---------------- Signup Controller
 const signup = async (req, res) => {
@@ -19,23 +19,33 @@ const signup = async (req, res) => {
 
     // -------- Check existing user
     const existingUser = await userSchema.findOne({ email });
-    if (existingUser) return res.status(409).json({ success: false, message: "User with this email already exists" });
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "User with this email already exists",
+        unverified: !existingUser.isVerified || existingUser.status === "unverified",
+      });
+    }
 
-    // -------- Generate OTP and create account (pending admin approval until verified + approved)
+    // -------- Generate OTP, hash it, and create unverified account
     const otp = generateOTP();
-    const user = await userSchema.create({
+    const hashedOtp = hashToken(otp);
+
+    await userSchema.create({
       fullname,
       email,
       password,
       role,
-      otp,
-      otpExpires: Date.now() + 5 * 60 * 1000,
-      isApproved: false,
-      status: "pending",
+      otp: hashedOtp,
+      otpExpires: new Date(Date.now() + OTP_TTL_SECONDS * 1000),
+      otpAttempts: 0,
+      otpLastSentAt: new Date(),
+      isVerified: false,
+      status: "unverified",
     });
 
-    // -------- Mirror OTP to Redis for 5-minute auto-expiry (if enabled)
-    await setOtp(email, otp);
+    // -------- Mirror hashed OTP to Redis for auto-expiry (if enabled)
+    await setOtp(email, hashedOtp);
 
     // -------- Send OTP before confirming signup so mail failures are visible
     try {

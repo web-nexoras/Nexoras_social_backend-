@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Conversation = require("../../models/Conversation");
 const Message = require("../../models/Message");
 const { getIO } = require("../../sockets/chatSocket");
+const { checkConversationGroupAccess } = require("../../helpers/groupAccess");
 
 const sendMessage = async (req, res) => {
   try {
@@ -23,26 +24,30 @@ const sendMessage = async (req, res) => {
       return res.status(403).json({ success: false, message: "Not allowed" });
     }
 
+    // Enforce active subscription & ban status for premium groups
+    const access = await checkConversationGroupAccess(userId, req.user.role, conversationId);
+    if (!access.allowed) {
+      return res.status(access.status || 403).json({
+        success: false,
+        code: access.code || "PREMIUM_REQUIRED",
+        message: access.message,
+      });
+    }
+
     // Group announcement-only mode: only owner/moderator can send
-    const Group = require("../../models/Group");
-    const group = await Group.findOne({ conversation: conversation._id });
+    const group = access.group;
     if (group && group.announcementOnly && conversation.type === "group") {
-      const GroupMembership = require("../../models/GroupMembership");
-      const mem = await GroupMembership.findOne({ group: group._id, user: userId });
-      if (!mem || (mem.role !== "owner" && mem.role !== "moderator" && mem.role !== "admin")) {
+      const mem = access.membership;
+      if (req.user.role !== "admin" && (!mem || !["owner", "moderator", "admin"].includes(mem.role))) {
         return res.status(403).json({ success: false, message: "Only admins can send messages in announcement mode" });
       }
     }
 
     // Muted member check
-    if (group) {
-      const GroupMembership = require("../../models/GroupMembership");
-      const mem = await GroupMembership.findOne({ group: group._id, user: userId });
-      if (mem && mem.mutedUntil && mem.mutedUntil > new Date()) {
+    if (group && access.membership) {
+      const mem = access.membership;
+      if (mem.mutedUntil && new Date(mem.mutedUntil) > new Date()) {
         return res.status(403).json({ success: false, message: "You are muted in this group" });
-      }
-      if (mem && mem.banned) {
-        return res.status(403).json({ success: false, message: "You are banned from this group" });
       }
     }
 

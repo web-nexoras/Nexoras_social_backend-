@@ -32,6 +32,10 @@ const authMiddleware = async (req, res, next) => {
   }
 
   try {
+    if (await safeGet(`deleteduser:${payload.sub}`)) {
+      return res.status(401).json({ success: false, message: "Account has been deleted" });
+    }
+
     const cacheKey = `authuser:${payload.sub}`;
     let user = null;
 

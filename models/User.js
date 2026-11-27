@@ -18,10 +18,11 @@ const userSchema = new mongoose.Schema(
     address: { type: String, trim: true, default: null },
     otp: { type: String, select: false },
     otpExpires: { type: Date, select: false },
+    otpAttempts: { type: Number, default: 0, select: false },
+    otpLastSentAt: { type: Date, select: false },
     isVerified: { type: Boolean, default: false },
-    isApproved: { type: Boolean, default: false },
-    // Approval workflow: pending → approved | rejected (admin decides)
-    status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
+    // Account verification status: unverified (OTP not done) -> active (OTP done)
+    status: { type: String, enum: ["unverified", "active"], default: "unverified", index: true },
     isActive: { type: Boolean, default: true },
     followersCount: { type: Number, default: 0 },
     followingCount: { type: Number, default: 0 },

@@ -8,8 +8,6 @@ const { getAllUsers } = require("../../controller/user/getAllUsers");
 const { getUserById } = require("../../controller/user/getUserById");
 const { getAdmins } = require("../../controller/user/getAdmins");
 const { searchUsers } = require("../../controller/user/searchUsers");
-const { approveUser } = require("../../controller/user/approveUser");
-const { rejectUser } = require("../../controller/user/rejectUser");
 const { toggleActive } = require("../../controller/user/toggleActive");
 const { deleteUser } = require("../../controller/user/deleteUser");
 const { createUser } = require("../../controller/user/createUser");
@@ -29,12 +27,10 @@ router.get("/:id", getUserById);
 
 // Admin-only routes
 router.get("/", adminOnly, getAllUsers);
-// Admin: add a user directly (bypasses OTP + approval — instant account)
+// Admin: add a user directly (bypasses OTP — instant active account)
 router.post("/", adminOnly, createUser);
-router.patch("/:id/approve", adminOnly, approveUser);
-router.patch("/:id/reject", adminOnly, rejectUser);
 router.patch("/:id/toggle-active", adminOnly, toggleActive);
-// Admin: edit any user's details (name, email, role, approval, active)
+// Admin: edit any user's details (name, email, role, verified, active)
 router.patch("/:id", adminOnly, updateUser);
 router.delete("/:id", adminOnly, deleteUser);
 

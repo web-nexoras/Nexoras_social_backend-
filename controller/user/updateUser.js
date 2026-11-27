@@ -14,7 +14,7 @@ const updateUser = async (req, res) => {
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
     const isSelf = req.params.id === req.user._id.toString();
-    const { fullname, email, role, avatar, address, isApproved, isActive } = req.body;
+    const { fullname, email, role, avatar, address, isVerified, isActive } = req.body;
 
     if (fullname !== undefined) {
       const name = String(fullname).trim();
@@ -49,10 +49,9 @@ const updateUser = async (req, res) => {
       user.isActive = Boolean(isActive);
     }
 
-    if (isApproved !== undefined) {
-      user.isApproved = Boolean(isApproved);
-      if (user.status !== "rejected") user.status = user.isApproved ? "approved" : "pending";
-      if (user.isApproved) user.isVerified = true;
+    if (isVerified !== undefined) {
+      user.isVerified = Boolean(isVerified);
+      user.status = user.isVerified ? "active" : "unverified";
     }
 
     await user.save();
@@ -69,7 +68,7 @@ const updateUser = async (req, res) => {
         role: user.role,
         avatar: user.avatar,
         address: user.address,
-        isApproved: user.isApproved,
+        isVerified: user.isVerified,
         isActive: user.isActive,
         status: user.status,
       },

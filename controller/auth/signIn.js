@@ -17,16 +17,23 @@ const signin = async (req, res) => {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
 
-    // -------- Check verification and approval (admins always sign in directly)
+    // -------- Check verification and active status (admins always sign in directly)
     const isAdmin = user.role === "admin";
     if (!isAdmin) {
-      if (!user.isVerified) return res.status(403).json({ success: false, message: "Please verify your email first" });
-      const approvalStatus = user.status || (user.isApproved ? "approved" : "pending");
-      if (approvalStatus === "rejected") {
-        return res.status(403).json({ success: false, message: "Your account was rejected by the admin. Contact support for help." });
+      if (!user.isVerified || user.status === "unverified") {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_UNVERIFIED",
+          unverified: true,
+          email: user.email,
+          message: "Please verify your email first. Check your inbox or resend the OTP.",
+        });
       }
-      if (approvalStatus !== "approved" || !user.isApproved) {
-        return res.status(403).json({ success: false, message: "Your account is waiting for admin approval. You can log in once approved." });
+      if (user.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account has been deactivated. Contact support for help.",
+        });
       }
     }
 
@@ -45,7 +52,7 @@ const signin = async (req, res) => {
       avatar: user.avatar,
       address: user.address,
       isVerified: user.isVerified,
-      isApproved: user.isApproved,
+      status: user.status,
       isActive: user.isActive,
     };
     await safeSet(`authuser:${user._id}`, JSON.stringify(cachedUser), { EX: 60 });
@@ -70,7 +77,7 @@ const signin = async (req, res) => {
           avatar: user.avatar,
           address: user.address,
           isVerified: user.isVerified,
-          isApproved: user.isApproved,
+          status: user.status,
           isActive: user.isActive,
         },
       });
